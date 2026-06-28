@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feynman</title>
+<style>
+  :root{
+    --bg:#FAFAF7; --panel:#fff; --border:#E8E6E0;
+    --text:#1A1A1A; --dim:#8A8680; --dimmer:#B5B0A8;
+    --accent:#4A6FA5; --accent-soft:#EAF0F8;
+    --q:#2D2D2D;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.65;-webkit-font-smoothing:antialiased}
+
+  /* load screen */
+  .load{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:14px;text-align:center;padding:24px}
+  .load h1{font-size:22px;font-weight:600;letter-spacing:-.01em}
+  .load p{font-size:13px;color:var(--dim);max-width:380px}
+  .load .btn{margin-top:6px;padding:11px 26px;font-size:14px;background:var(--text);color:#fff;border:none;border-radius:999px;cursor:pointer;font-family:inherit;font-weight:500;transition:opacity .15s}
+  .load .btn:hover{opacity:.85}
+  .load .hint{font-size:11px;color:var(--dimmer);margin-top:18px}
+  .load .err{color:#B33;font-size:12px;min-height:16px}
+
+  /* app */
+  .app{display:none;flex-direction:column;height:100vh}
+  .topbar{display:flex;align-items:center;gap:14px;padding:12px 22px;border-bottom:1px solid var(--border);background:var(--panel)}
+  .brand{font-size:14px;font-weight:600;letter-spacing:-.01em;color:var(--accent);white-space:nowrap}
+  .entry-select{font-family:inherit;font-size:13px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:7px 10px;cursor:pointer;max-width:340px}
+  .spacer{flex:1}
+  .folder-btn{font-family:inherit;font-size:12px;color:var(--dim);background:none;border:1px solid var(--border);border-radius:8px;padding:6px 12px;cursor:pointer}
+  .folder-btn:hover{color:var(--text);border-color:var(--dim)}
+
+  /* progress rail */
+  .rail{height:3px;background:var(--border);position:relative}
+  .rail .fill{position:absolute;left:0;top:0;height:100%;background:var(--accent);transition:width .25s ease}
+
+  /* stage */
+  .stage{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 22px;max-width:760px;width:100%;margin:0 auto;overflow-y:auto}
+  .kicker{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--dimmer);margin-bottom:18px}
+  .step-type{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--accent);background:var(--accent-soft);padding:3px 9px;border-radius:6px;margin-bottom:20px}
+  .field{margin-bottom:26px}
+  .field:last-child{margin-bottom:0}
+  .flabel{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin-bottom:7px}
+  .fval{font-size:18px;line-height:1.6}
+  .fval.q{font-weight:500;color:var(--q)}
+  .fval.small{font-size:15px;color:#333}
+  .list{list-style:none}
+  .list li{font-size:16px;line-height:1.6;padding:5px 0 5px 18px;position:relative;color:#333}
+  .list li::before{content:"";position:absolute;left:0;top:14px;width:5px;height:5px;border-radius:50%;background:var(--dimmer)}
+  .empty{color:var(--dimmer);font-size:14px;font-style:italic}
+
+  /* meta header (trigger/context) shown above chain */
+  .meta-line{font-size:13px;color:var(--dim);margin-bottom:2px}
+  .meta-line b{color:var(--text);font-weight:500}
+
+  /* nav */
+  .nav{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;border-top:1px solid var(--border);background:var(--panel)}
+  .nav .pos{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;min-width:90px;text-align:center}
+  .nav-btn{font-family:inherit;font-size:13px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 16px;cursor:pointer;transition:all .15s}
+  .nav-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+  .nav-btn:disabled{opacity:.3;cursor:default}
+  .keys{font-size:11px;color:var(--dimmer)}
+</style>
+</head>
+<body>
+
+<div class="load" id="load">
+  <h1>Feynman</h1>
+  <p>Step through your assumption-breaking chains, one layer at a time.</p>
+  <button class="btn" id="pick">Choose folder</button>
+  <div class="hint">Select the <code>feynman/</code> directory &mdash; reads <code>journal/*.md</code></div>
+  <div class="err" id="err"></div>
+</div>
+
+<div class="app" id="app">
+  <div class="topbar">
+    <span class="brand">feynman</span>
+    <select class="entry-select" id="entrySelect"></select>
+    <span class="spacer"></span>
+    <button class="folder-btn" id="pick2">Change folder</button>
+  </div>
+  <div class="rail"><div class="fill" id="fill"></div></div>
+  <div class="stage" id="stage"></div>
+  <div class="nav">
+    <button class="nav-btn" id="prev">&larr; Prev</button>
+    <span class="pos" id="pos"></span>
+    <div style="display:flex;align-items:center;gap:14px">
+      <span class="keys">&larr; &rarr; to navigate</span>
+      <button class="nav-btn" id="next">Next &rarr;</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let entries = [];
+let currentEntry = null;
+let steps = [];
+let idx = 0;
+
+const $ = id => document.getElementById(id);
+
+/* ---------- folder loading ---------- */
+async function pick(){
+  if (window.showDirectoryPicker) {
+    try {
+      const dir = await window.showDirectoryPicker();
+      await loadFromDir(dir);
+    } catch(e){ /* user cancelled */ }
+  } else {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.webkitdirectory = true;
+    inp.onchange = () => loadFromFileList(inp.files);
+    inp.click();
+  }
+}
+$('pick').onclick = pick;
+$('pick2').onclick = pick;
+
+async function loadFromDir(dir){
+  const found = [];
+  // entries may live in journal/ subdir, or directly in the chosen folder
+  let journals;
+  try { journals = await dir.getDirectoryHandle('journal'); }
+  catch(e){ journals = dir; }
+  for await (const entry of journals.values()){
+    if (entry.kind === 'file' && entry.name.endsWith('.md')){
+      const f = await entry.getFile();
+      found.push({ name: entry.name, text: await f.text() });
+    }
+  }
+  finishLoad(found);
+}
+
+function loadFromFileList(files){
+  const found = [];
+  for (const f of files){
+    if (f.name.endsWith('.md')) found.push({ name: f.webkitRelativePath || f.name, text: null });
+  }
+  // read each
+  Promise.all(Array.from(files).filter(f=>f.name.endsWith('.md')).map(async f => ({name: f.name, text: await f.text()})))
+    .then(finishLoad);
+}
+
+function finishLoad(found){
+  if (!found.length){
+    $('err').textContent = 'No .md files found in journal/.';
+    return;
+  }
+  entries = found.map(parseEntry).filter(e=>e).sort((a,b)=> (b.date||'').localeCompare(a.date||''));
+  if (!entries.length){
+    $('err').textContent = 'Found files, but none matched the entry format.';
+    return;
+  }
+  $('err').textContent = '';
+  $('load').style.display = 'none';
+  $('app').style.display = 'flex';
+  const sel = $('entrySelect');
+  sel.innerHTML = '';
+  entries.forEach((e,i)=>{
+    const o = document.createElement('option');
+    o.value = i; o.textContent = (e.title||e.name).replace(/\.md$/,'');
+    sel.appendChild(o);
+  });
+  sel.onchange = ()=> loadEntry(+sel.value);
+  loadEntry(0);
+}
+
+/* ---------- parser ---------- */
+function parseEntry(e){
+  const lines = e.text.split('\n');
+  let title = '', date = '';
+  const m = lines[0] && lines[0].match(/^#\s+(.*)$/);
+  if (m){
+    const t = m[1];
+    const dm = t.match(/—\s*(.+)$/);
+    if (dm) date = dm[1].trim();
+    title = (dm ? t.slice(0, t.indexOf('—')) : t).trim();
+  }
+  const get = {};
+  let section = 'meta';
+  const layers = [];
+  let curLayer = null;
+  let curField = null;
+  const teach = {};
+  const ends = [];
+  const next = {};
+
+  function flushField(){
+    if (curLayer && curField){ curLayer[curField.k] = curField.v.join(' ').trim(); curField = null; }
+    else if (section==='teach' && curField){ teach[curField.k] = curField.v.join(' ').trim(); curField = null; }
+    else if (section==='next' && curField){ next[curField.k] = curField.v.join(' ').trim(); curField = null; }
+  }
+
+  for (let i=1; i<lines.length; i++){
+    let ln = lines[i];
+    if (!ln.trim()){ if (curField) curField.v.push(''); continue; }
+    if (/^##\s+Chain/i.test(ln)){ flushField(); section='chain'; continue; }
+    if (/^##\s+Teach-Back/i.test(ln)){ flushField(); section='teach'; continue; }
+    if (/^##\s+Open Ends/i.test(ln)){ flushField(); section='ends'; continue; }
+    if (/^##\s+Next Descent/i.test(ln)){ flushField(); section='next'; continue; }
+    const lm = ln.match(/^###\s+Layer\s+\d+\s*[—-]\s*(.+)$/i);
+    if (lm){ flushField(); curLayer = { label: lm[1].trim() }; layers.push(curLayer); section='layer'; continue; }
+    const fm = ln.match(/^[-*]?\s*\*\*([^*]+):\*\*\s*(.*)$/);
+    if (fm){
+      flushField();
+      const k = fm[1].trim().toLowerCase();
+      const v = fm[2].trim();
+      if (section==='meta'){ get[k]=v; }
+      else if (section==='layer' && curLayer){ curField = {k, v:[v]}; }
+      else if (section==='teach'){ curField = {k, v:[v]}; }
+      else if (section==='next'){ curField = {k, v:[v]}; }
+      continue;
+    }
+    if (section==='ends' && /^\s*[-*]\s+/.test(ln)){ ends.push(ln.replace(/^\s*[-*]\s+/,'').trim()); continue; }
+    // continuation of a field value
+    if (curField){ curField.v.push(ln.trim()); continue; }
+    if (section==='ends' && ln.trim()){ ends.push(ln.trim()); }
+  }
+  flushField();
+
+  return { name:e.name, title, date, trigger:get['trigger'], context:get['session context'],
+           layers, teach, ends, next };
+}
+
+/* ---------- step building ---------- */
+function loadEntry(i){
+  currentEntry = entries[i];
+  idx = 0;
+  steps = [];
+  steps.push({ type:'Trigger', render:()=>{
+    let h = '';
+    h += `<div class="kicker">${esc(currentEntry.date||'')}</div>`;
+    h += `<span class="step-type">trigger</span>`;
+    h += `<div class="field"><div class="flabel">trigger</div><div class="fval">${esc(currentEntry.trigger||'—')}</div></div>`;
+    if (currentEntry.context) h += `<div class="field"><div class="flabel">session context</div><div class="fval small">${esc(currentEntry.context)}</div></div>`;
+    return h;
+  }});
+  currentEntry.layers.forEach((L,n)=>{
+    steps.push({ type:`Layer ${n+1}`, render:()=>`
+      <div class="kicker">layer ${n+1} of ${currentEntry.layers.length}</div>
+      <span class="step-type">assumption-breaking layer</span>
+      <div class="field"><div class="flabel">layer</div><div class="fval small">${esc(L.label||'')}</div></div>
+      <div class="field"><div class="flabel">assumption broken</div><div class="fval">${esc(L['assumption broken']||'—')}</div></div>
+      <div class="field"><div class="flabel">question</div><div class="fval q">${esc(L['question']||'—')}</div></div>
+      <div class="field"><div class="flabel">opening — the concrete mechanism</div><div class="fval small">${esc(L['opening']||'—')}</div></div>
+    `});
+  });
+  steps.push({ type:'Teach-Back', render:()=>{
+    const t = currentEntry.teach;
+    let h = `<span class="step-type">teach-back</span>`;
+    h += `<div class="field"><div class="flabel">layer explained back</div><div class="fval small">${esc(t['layer explained back']||'—')}</div></div>`;
+    h += `<div class="field"><div class="flabel">verdict</div><div class="fval">${verdictTag(t['verdict'])}</div></div>`;
+    h += `<div class="field"><div class="flabel">gap reopened</div><div class="fval small">${esc(t['gap reopened']||'—')}</div></div>`;
+    return h;
+  }});
+  steps.push({ type:'Open Ends', render:()=>{
+    let h = `<span class="step-type">open ends</span>`;
+    if (!currentEntry.ends.length) h += `<div class="empty">No open ends recorded.</div>`;
+    else h += `<ul class="list">${currentEntry.ends.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`;
+    return h;
+  }});
+  steps.push({ type:'Next Descent', render:()=>{
+    const n = currentEntry.next;
+    let h = `<span class="step-type">next descent</span>`;
+    h += `<div class="field"><div class="flabel">the single next assumption to break</div><div class="fval">${esc(n['the single next assumption to break']||'—')}</div></div>`;
+    return h;
+  }});
+  render();
+}
+
+function verdictTag(v){
+  if(!v) return '<span class="empty">—</span>';
+  const map = { parrot:'#B33', built:'#2A7', 'hand-wave':'#B80' };
+  const norm = v.toLowerCase().trim();
+  const c = map[norm] || 'var(--dim)';
+  return `<span style="font-weight:600;color:${c}">${esc(v)}</span>`;
+}
+
+function esc(s){ return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+/* ---------- render ---------- */
+function render(){
+  $('stage').innerHTML = steps[idx].render();
+  $('stage').scrollTop = 0;
+  $('pos').textContent = `${idx+1} / ${steps.length}`;
+  $('fill').style.width = (steps.length<=1?100:idx/(steps.length-1)*100)+'%';
+  $('prev').disabled = idx===0;
+  $('next').disabled = idx===steps.length-1;
+}
+$('prev').onclick = ()=>{ if(idx>0){idx--;render();} };
+$('next').onclick = ()=>{ if(idx<steps.length-1){idx++;render();} };
+document.addEventListener('keydown',e=>{
+  if($('app').style.display==='none'||!steps.length) return;
+  if(e.key==='ArrowRight'||e.key==='j'){ if(idx<steps.length-1){idx++;render();} }
+  else if(e.key==='ArrowLeft'||e.key==='k'){ if(idx>0){idx--;render();} }
+});
+</script>
+</body>
+</html>

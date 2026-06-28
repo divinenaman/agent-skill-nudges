@@ -1,0 +1,1359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UI Review Dashboard</title>
+<style>
+:root {
+  --bg:#0F1117;--card:#1A1D28;--card-hover:#22252F;--border:#2A2D3A;
+  --text:#E4E4E7;--text-dim:#71717A;--text-dimmer:#52525B;
+  --accent:#6366F1;--accent-dim:rgba(99,102,241,0.15);
+  --mechanical:#F97316;--mechanical-dim:rgba(249,115,22,0.15);
+  --consistency:#8B5CF6;--consistency-dim:rgba(139,92,246,0.15);
+  --designer:#EC4899;--designer-dim:rgba(236,72,153,0.15);
+  --waived:#71717A;--waived-dim:rgba(113,113,122,0.15);
+  --rejected:#F59E0B;--rejected-dim:rgba(245,158,11,0.15);
+  --pass:#22C55E;--pass-dim:rgba(34,197,94,0.15);
+  --fail:#EF4444;--fail-dim:rgba(239,68,68,0.15);
+  --warn:#F59E0B;--warn-dim:rgba(245,158,11,0.15);
+  --stuck:#DC2626;--stuck-dim:rgba(220,38,38,0.15);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+
+/* Dropzone */
+.dropzone{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:40px;text-align:center}
+.dropzone-box{border:2px dashed var(--border);border-radius:16px;padding:60px 40px;max-width:500px;cursor:pointer;transition:border-color .2s}
+.dropzone-box:hover,.dropzone-box.dragover{border-color:var(--accent)}
+.dropzone-box h2{font-size:20px;font-weight:600;margin-bottom:8px}
+.dropzone-box p{font-size:13px;color:var(--text-dim);margin-bottom:16px}
+.dropzone-box .icon{font-size:48px;margin-bottom:16px;opacity:.5}
+.dropzone-btn{padding:10px 24px;font-size:14px;background:var(--accent);color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:inherit;font-weight:600}
+.dropzone-btn:hover{opacity:.9}
+.dropzone-hint{font-size:11px;color:var(--text-dimmer);margin-top:20px}
+
+/* Layout */
+.app{display:flex;min-height:100vh}
+.nav{width:200px;flex-shrink:0;background:var(--card);border-right:1px solid var(--border);padding:16px 0;position:sticky;top:0;height:100vh;overflow-y:auto}
+.nav-brand{padding:0 16px 16px;font-size:14px;font-weight:700;color:var(--accent);border-bottom:1px solid var(--border);margin-bottom:8px}
+.nav-item{display:block;padding:8px 16px;font-size:13px;color:var(--text-dim);cursor:pointer;border:none;background:none;text-align:left;width:100%;font-family:inherit;border-left:2px solid transparent;transition:all .15s}
+.nav-item:hover{color:var(--text);background:var(--card-hover)}
+.nav-item.active{color:var(--text);border-left-color:var(--accent);background:var(--accent-dim)}
+.nav-footer{padding:8px 16px;margin-top:auto;font-size:10px;color:var(--text-dimmer);border-top:1px solid var(--border)}
+.main{flex:1;padding:24px;max-width:1200px;overflow-x:hidden}
+.view{display:none}
+.view.active{display:block}
+
+/* Header */
+.header{display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--border);margin-bottom:20px}
+.header h1{font-size:18px;font-weight:600}
+.header-meta{display:flex;gap:12px;font-size:12px;color:var(--text-dim)}
+
+/* Status banner */
+.banner{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:8px;margin-bottom:20px;font-size:13px;font-weight:500}
+.banner.converged{background:var(--pass-dim);border:1px solid rgba(34,197,94,0.3);color:var(--pass)}
+.banner.in-progress{background:var(--accent-dim);border:1px solid rgba(99,102,241,0.3);color:var(--accent)}
+.banner.blocked{background:var(--stuck-dim);border:1px solid rgba(220,38,38,0.3);color:var(--stuck)}
+
+/* Summary cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:24px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center}
+.card .n{font-size:24px;font-weight:700;margin-bottom:2px}
+.card .l{font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.5px}
+.card.mechanical .n{color:var(--mechanical)}.card.consistency .n{color:var(--consistency)}.card.designer .n{color:var(--designer)}.card.waived .n{color:var(--waived)}.card.rejected .n{color:var(--rejected)}.card.open .n{color:var(--fail)}.card.stuck .n{color:var(--stuck)}.card.accent .n{color:var(--accent)}.card.pass .n{color:var(--pass)}.card.fail .n{color:var(--fail)}.card.warn .n{color:var(--warn)}
+
+/* Badges */
+.badge{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:600}
+.badge.mechanical{background:var(--mechanical-dim);color:var(--mechanical)}
+.badge.consistency{background:var(--consistency-dim);color:var(--consistency)}
+.badge.designer{background:var(--designer-dim);color:var(--designer)}
+.badge.waived{background:var(--waived-dim);color:var(--waived)}
+.badge.rejected{background:var(--rejected-dim);color:var(--rejected)}
+.badge.done{background:var(--pass-dim);color:var(--pass)}
+.badge.progress{background:var(--accent-dim);color:var(--accent)}
+.badge.blocked{background:var(--stuck-dim);color:var(--stuck)}
+.badge.notstart{background:rgba(113,113,122,0.1);color:var(--text-dimmer)}
+.badge.pass{background:var(--pass-dim);color:var(--pass)}
+.badge.fail{background:var(--fail-dim);color:var(--fail)}
+.badge.warn{background:var(--warn-dim);color:var(--warn)}
+.badge.layer{background:var(--accent-dim);color:var(--accent)}
+.badge.agent{background:rgba(168,85,247,0.15);color:#A855F7}
+.badge.stuck{background:var(--stuck-dim);color:var(--stuck)}
+
+/* Convergence chart */
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:20px}
+.chart-card h3{font-size:13px;font-weight:600;margin-bottom:12px;color:var(--text-dim)}
+.chart-bars{display:flex;align-items:end;gap:8px;height:100px;padding-top:8px}
+.chart-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px}
+.chart-stack{display:flex;flex-direction:column-reverse;width:100%;max-width:36px;gap:1px;min-height:2px}
+.chart-seg{width:100%;border-radius:2px;min-height:1px;transition:opacity .2s}
+.chart-seg:hover{opacity:.7}
+.chart-seg.mechanical{background:var(--mechanical)}.chart-seg.consistency{background:var(--consistency)}.chart-seg.designer{background:var(--designer)}.chart-seg.waived{background:var(--waived)}.chart-seg.rejected{background:var(--rejected)}
+.chart-label{font-size:9px;color:var(--text-dim)}
+.chart-legend{display:flex;gap:12px;margin-top:8px;font-size:10px;color:var(--text-dim);flex-wrap:wrap}
+.chart-legend span{display:flex;align-items:center;gap:4px}
+.chart-legend .dot{width:8px;height:8px;border-radius:2px}
+.chart-legend .dot.mechanical{background:var(--mechanical)}.chart-legend .dot.consistency{background:var(--consistency)}.chart-legend .dot.designer{background:var(--designer)}.chart-legend .dot.waived{background:var(--waived)}.chart-legend .dot.rejected{background:var(--rejected)}
+
+/* Screen grid */
+.screen-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.screen-section{margin-bottom:24px}
+.screen-section h2{font-size:16px;font-weight:600;margin-bottom:10px}
+.screen-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;cursor:pointer;transition:border-color .15s}
+.screen-card:hover{border-color:var(--accent)}
+.screen-card h3{font-size:14px;font-weight:600;margin-bottom:8px}
+.screen-card .badges{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.screen-card .meta{font-size:11px;color:var(--text-dim)}
+.screen-card .sparkline{display:flex;align-items:end;gap:2px;height:24px;margin-top:8px}
+.screen-card .spark-bar{flex:1;border-radius:2px;min-height:1px}
+
+/* Tables */
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;padding:6px 8px;color:var(--text-dim);font-weight:500;font-size:10px;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border)}
+td{padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,0.02)}
+td.pass{color:var(--pass)}td.fail{color:var(--fail)}td.warn{color:var(--warn)}td.stuck{color:var(--stuck)}
+
+/* TODO items */
+.todo{border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px}
+.todo-head{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.todo-head .desc{font-size:13px;font-weight:500;flex:1}
+.todo-meta{font-size:11px;color:var(--text-dim);margin-top:4px;line-height:1.6}
+.todo-meta code{background:rgba(255,255,255,0.05);padding:1px 4px;border-radius:3px;font-size:10px}
+.todo.resolved{opacity:.5}
+.todo.resolved .desc{text-decoration:line-through}
+.todo.rejected{border-color:rgba(245,158,11,0.3)}
+.todo.rejected .desc{color:var(--warn)}
+.todo.stuck{border-color:rgba(220,38,38,0.4)}
+
+/* Audit trail */
+.audit-step{display:flex;gap:6px;align-items:center;font-size:11px;padding:3px 0}
+.audit-step .step-label{color:var(--text-dim);min-width:100px;text-align:right}
+.audit-step .step-val{color:var(--text)}
+.audit-step .step-val.pass{color:var(--pass)}.audit-step .step-val.fail{color:var(--fail)}.audit-step .step-val.warn{color:var(--warn)}.audit-step .step-val.stuck{color:var(--stuck)}
+.audit-step .step-val.muted{color:var(--text-dimmer)}
+
+/* Before/After */
+.ba-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.ba-box{border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.ba-box .ba-label{padding:4px 8px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--text-dim);background:rgba(0,0,0,0.2)}
+.ba-box img{width:100%;display:block;background:#fff;cursor:pointer}
+.ba-box .ba-empty{padding:32px;text-align:center;color:var(--text-dimmer);font-size:11px}
+
+/* Patterns */
+.pattern{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:8px;font-size:12px}
+.pattern h4{font-size:13px;font-weight:600;margin-bottom:4px}
+.pattern ul{list-style:none;padding:0}
+.pattern li{padding:1px 0;color:var(--text-dim)}
+.pattern li strong{color:var(--text)}
+
+/* Metrics */
+.metric-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px}
+.metric-row .m-label{min-width:160px;color:var(--text-dim)}
+.metric-row .m-bar{flex:1;height:8px;background:var(--border);border-radius:4px;overflow:hidden}
+.metric-row .m-fill{height:100%;border-radius:4px}
+.metric-row .m-val{min-width:50px;text-align:right;font-weight:600}
+
+/* Back button */
+.back-btn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-size:12px;color:var(--text-dim);cursor:pointer;border:1px solid var(--border);border-radius:6px;background:none;font-family:inherit;margin-bottom:16px}
+.back-btn:hover{color:var(--text);border-color:var(--accent)}
+
+/* Filters */
+.filters{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.filter{padding:4px 10px;font-size:11px;border:1px solid var(--border);border-radius:6px;background:none;color:var(--text-dim);cursor:pointer;font-family:inherit}
+.filter.active{border-color:var(--accent);color:var(--accent);background:var(--accent-dim)}
+.filter:hover{color:var(--text)}
+
+/* Lightbox */
+.lightbox{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:100;justify-content:center;align-items:center;cursor:pointer}
+.lightbox.active{display:flex}
+.lightbox img{max-width:95%;max-height:95%;border-radius:8px}
+
+/* Misc */
+.empty{text-align:center;padding:40px;color:var(--text-dimmer);font-size:13px}
+.section-title{font-size:14px;font-weight:600;margin-bottom:12px;margin-top:24px}
+.section-title:first-child{margin-top:0}
+code.inline{background:rgba(255,255,255,0.05);padding:1px 5px;border-radius:3px;font-size:11px}
+
+@media(max-width:768px){
+  .app{flex-direction:column}
+  .nav{width:100%;height:auto;position:relative;display:flex;overflow-x:auto;padding:8px}
+  .nav-brand{display:none}
+  .nav-item{white-space:nowrap;border-left:none;border-bottom:2px solid transparent;padding:6px 12px}
+  .nav-item.active{border-left:none;border-bottom-color:var(--accent)}
+  .ba-row{grid-template-columns:1fr}
+  .cards{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<!-- Dropzone (shown until folder loaded) -->
+<div class="dropzone" id="dropzone">
+  <div class="dropzone-box" id="dropzoneBox">
+    <div class="icon">&#128193;</div>
+    <h2>Load ui-review folder</h2>
+    <p>Select the <code>ui-review/</code> directory to visualize the review.</p>
+    <button class="dropzone-btn" onclick="document.getElementById('folderInput').click()">Choose Folder</button>
+    <input type="file" id="folderInput" webkitdirectory style="display:none">
+    <div class="dropzone-hint">The agent writes markdown files. This dashboard parses them. No server needed.</div>
+  </div>
+</div>
+
+<!-- App (hidden until data loaded) -->
+<div class="app" id="app" style="display:none">
+  <nav class="nav" id="nav"></nav>
+  <main class="main" id="main"></main>
+</div>
+<div class="lightbox" id="lightbox" onclick="this.classList.remove('active')"><img id="lightbox-img" src=""></div>
+
+<script>
+/* ============================================================
+   FILE PARSER — reads markdown files from ui-review/ folder
+   and builds the DATA object. All rendering code below uses DATA.
+   ============================================================ */
+let DATA = null;
+let fileSystem = null; // for image URLs
+
+async function handleFiles(files) {
+  const fileMap = {};
+  for(const f of files) {
+    fileMap[f.webkitRelativePath || f.name] = f;
+  }
+
+  // Find the ui-review root
+  let prefix = '';
+  for(const path of Object.keys(fileMap)) {
+    if(path.endsWith('tracker.md')) { prefix = path.replace('tracker.md',''); break; }
+  }
+  if(!prefix) {
+    // check for ui-review/ in path
+    for(const path of Object.keys(fileMap)) {
+      if(path.includes('ui-review/') && path.endsWith('.md')) { const idx = path.indexOf('ui-review/'); prefix = path.substring(0, idx+11); break; }
+    }
+  }
+  if(!prefix) { alert('No ui-review folder found. Select the ui-review directory.'); return; }
+
+  fileSystem = fileMap; // keep for image loading
+  try {
+    DATA = await parseAll(fileMap, prefix);
+  } catch(err) {
+    console.error('Parse error:', err);
+    alert('Error parsing files: ' + err.message);
+    return;
+  }
+  if(!DATA || !DATA.screens) {
+    alert('No review data found in folder.');
+    return;
+  }
+  document.getElementById('dropzone').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  renderNav();
+  renderMain();
+}
+
+document.getElementById('folderInput').addEventListener('change', e => handleFiles(e.target.files));
+
+// Drag and drop
+const dz = document.getElementById('dropzoneBox');
+['dragenter','dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('dragover'); }));
+['dragleave','drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dragover'); }));
+dz.addEventListener('drop', e => {
+  e.preventDefault();
+  if(e.dataTransfer.items) {
+    const files = [];
+    for(const item of e.dataTransfer.items) {
+      const entry = item.webkitGetAsEntry();
+      if(entry) { traverseEntry(entry, '', files); }
+    }
+    setTimeout(() => handleDroppedFiles(files), 100);
+  }
+});
+
+function traverseEntry(entry, path, files) {
+  if(entry.isFile) {
+    entry.file(f => { f._path = path + entry.name; files.push(f); });
+  } else if(entry.isDirectory) {
+    const reader = entry.createReader();
+    reader.readEntries(entries => {
+      entries.forEach(child => traverseEntry(child, path + entry.name + '/', files));
+    });
+  }
+}
+
+async function handleDroppedFiles(files) {
+  const fileMap = {};
+  files.forEach(f => { if(f._path) { fileMap[f._path] = f; f.webkitRelativePath = f._path; } });
+  if(Object.keys(fileMap).length === 0) return;
+  fileSystem = fileMap;
+  let prefix = '';
+  for(const path of Object.keys(fileMap)) {
+    if(path.endsWith('tracker.md')) { prefix = path.replace('tracker.md',''); break; }
+  }
+  if(!prefix) {
+    for(const path of Object.keys(fileMap)) {
+      if(path.includes('ui-review/') && path.endsWith('.md')) { const idx = path.indexOf('ui-review/'); prefix = path.substring(0, idx+11); break; }
+    }
+  }
+  if(!prefix) return;
+  try {
+    DATA = await parseAll(fileMap, prefix);
+  } catch(err) {
+    console.error('Parse error:', err);
+    alert('Error parsing files: ' + err.message);
+    return;
+  }
+  if(!DATA || !DATA.screens) { alert('No review data found.'); return; }
+  document.getElementById('dropzone').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  renderNav();
+  renderMain();
+}
+
+function readFile(file) {
+  return new Promise(resolve => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.readAsText(file);
+  });
+}
+
+function getImageUrl(path) {
+  if(!fileSystem) return path;
+  for(const key of Object.keys(fileSystem)) {
+    if(key.endsWith(path) || key.endsWith(path.replace(/^\.\.\//,''))) {
+      return URL.createObjectURL(fileSystem[key]);
+    }
+  }
+  return path;
+}
+
+/* ============================================================
+   PARSE: all markdown files into DATA structure
+   ============================================================ */
+const TODO_TYPES = ['mechanical','consistency','designer','waived','rejected'];
+const TYPE_ORDER = ['mechanical','consistency','designer','waived','rejected'];
+
+function emptyTypeCounts() {
+  return Object.fromEntries(TYPE_ORDER.map(t => [t, 0]));
+}
+
+function normalizeType(t) {
+  t = (t || '').toString().toLowerCase().trim();
+  return TODO_TYPES.includes(t) ? t : 'mechanical';
+}
+
+async function parseAll(fileMap, prefix) {
+  const data = {
+    project: 'Project',
+    generatedAt: new Date().toISOString().split('T')[0],
+    latestPass: 0,
+    status: 'in-progress',
+    systemSpec: null,
+    screens: [],
+    patterns: [],
+    recurringIssues: []
+  };
+
+  const mdFiles = Object.keys(fileMap).filter(k => k.endsWith('.md'));
+  const imgFiles = Object.keys(fileMap).filter(k => /\.(png|jpg|jpeg|gif|webp)$/i.test(k));
+
+  // Parse tracker
+  const trackerPath = mdFiles.find(k => k.endsWith('tracker.md'));
+  if(trackerPath) {
+    const text = await readFile(fileMap[trackerPath]);
+    parseTracker(text, data);
+  }
+
+  // Parse system-spec
+  const sysSpecPath = mdFiles.find(k => k.includes('system-spec.md'));
+  if(sysSpecPath) {
+    const text = await readFile(fileMap[sysSpecPath]);
+    data.systemSpec = parseSystemSpec(text);
+  }
+
+  // Parse per-screen files
+  const todoFiles = mdFiles.filter(k => k.includes('/todos/') && k.includes('ui-todo-'));
+  const logFiles = mdFiles.filter(k => k.includes('/logs/') && k.includes('ui-fix-log-'));
+
+  let screenNames = [];
+  if(data.screens.length) {
+    screenNames = data.screens.map(s => s.name);
+  } else {
+    screenNames = todoFiles.map(k => {
+      const m = k.match(/ui-todo-(.+)\.md/);
+      return m ? m[1] : '';
+    }).filter(Boolean);
+  }
+
+  for(const name of screenNames) {
+    const slug = name.toLowerCase().replace(/\s+/g,'-');
+    const screen = data.screens.find(s => s.id === slug) || {
+      id: slug, name: name, currentPass: 0, status: 'NOT STARTED',
+      counts: emptyTypeCounts(),
+      passes: [], todos: [], fixLog: [], screenshots: [], comparisons: []
+    };
+
+    // Parse todo file
+    const todoPath = todoFiles.find(k => k.includes(`ui-todo-${name}.md`));
+    if(todoPath) {
+      const text = await readFile(fileMap[todoPath]);
+      parseTodoFile(text, screen, prefix);
+    }
+
+    // Parse fix log
+    const logPath = logFiles.find(k => k.includes(`ui-fix-log-${name}.md`));
+    if(logPath) {
+      const text = await readFile(fileMap[logPath]);
+      parseFixLog(text, screen, prefix);
+    }
+
+    // Collect screenshots for this screen
+    const screenShots = imgFiles.filter(k => k.includes(`/pass`) && k.toLowerCase().includes(slug));
+    screenShots.forEach(k => {
+      const m = k.match(/pass(\d+)\/(.+?)-(.+?)-(.+?)\./);
+      if(m) {
+        screen.screenshots.push({ src: getImageUrl(k), state: m[3], viewport: m[4], pass: parseInt(m[1]) });
+      } else {
+        const m2 = k.match(/pass(\d+)\/(.+?)\./);
+        if(m2) screen.screenshots.push({ src: getImageUrl(k), state: m2[2], viewport: '', pass: parseInt(m2[1]) });
+      }
+    });
+
+    // Build comparisons from screenshots
+    const byState = {};
+    screen.screenshots.forEach(sh => {
+      const key = sh.state + '|' + sh.viewport;
+      if(!byState[key]) byState[key] = [];
+      byState[key].push(sh);
+    });
+    Object.values(byState).forEach(shots => {
+      shots.sort((a,b) => a.pass - b.pass);
+      for(let i = 1; i < shots.length; i++) {
+        screen.comparisons.push({
+          state: shots[i].state, viewport: shots[i].viewport,
+          beforePass: shots[i-1].pass, afterPass: shots[i].pass,
+          beforeImg: shots[i-1].src, afterImg: shots[i].src
+        });
+      }
+    });
+
+    // Recompute counts from open todos only
+    screen.counts = emptyTypeCounts();
+    screen.todos.filter(t => t.status === 'open').forEach(t => {
+      screen.counts[t.type] = (screen.counts[t.type] || 0) + 1;
+    });
+
+    if(!data.screens.find(s => s.id === slug)) data.screens.push(screen);
+  }
+
+  // Compute latest pass and status
+  data.screens.forEach(s => {
+    if(s.currentPass > data.latestPass) data.latestPass = s.currentPass;
+  });
+
+  const totalOpen = data.screens.reduce((a,s) => a + s.todos.filter(t => t.status === 'open').length, 0);
+  const anyStuck = data.screens.some(s => s.todos.some(t => t.status === 'open' && (t.regressionAttempts || 0) >= 3));
+  const anyProgress = data.screens.some(s => s.status === 'DONE' || s.status === 'IN PROGRESS');
+
+  if(totalOpen === 0 && !anyStuck && anyProgress) {
+    data.status = 'converged';
+  } else if(anyStuck) {
+    data.status = 'blocked';
+  }
+
+  // Parse patterns
+  const patternsPath = mdFiles.find(k => k.endsWith('patterns.md'));
+  if(patternsPath) {
+    const text = await readFile(fileMap[patternsPath]);
+    parsePatterns(text, data);
+  }
+
+  return data;
+}
+
+/* ============================================================
+   PARSERS for each file type
+   ============================================================ */
+
+function parseTracker(text, data) {
+  const lines = text.split('\n');
+  let inTable = false;
+  let headers = [];
+  lines.forEach(line => {
+    line = line.trim();
+    if(line.startsWith('|') && line.endsWith('|')) {
+      const cells = line.split('|').map(c => c.trim()).filter(Boolean);
+      if(cells.every(c => /^[-:]+$/.test(c))) { inTable = true; return; }
+      if(!inTable) { headers = cells; return; }
+      // Screen | Pass | Open | Mechanical | Consistency | Designer | Stuck (≥3) | Status
+      if(headers.length >= 8 && cells.length >= 8) {
+        data.screens.push({
+          id: cells[0].toLowerCase().replace(/\s+/g,'-'),
+          name: cells[0],
+          currentPass: parseInt(cells[1]) || 0,
+          status: cells[7].toUpperCase(),
+          counts: emptyTypeCounts(),
+          passes: [], todos: [], fixLog: [], screenshots: [], comparisons: []
+        });
+      }
+    } else { inTable = false; }
+  });
+}
+
+function parseSystemSpec(text) {
+  const ss = {
+    safeAreas: [], navigation: [], contentStart: [], padding: [],
+    spacingScale: [], typography: [], colors: [], components: [],
+    intentionalDeviations: [], issues: []
+  };
+
+  const sectionMap = {
+    'Safe Areas': 'safeAreas', 'Navigation': 'navigation',
+    'Content Start Position': 'contentStart', 'Spacing Scale': 'spacingScale',
+    'Typography Scale': 'typography', 'Color Tokens': 'colors',
+    'Component Patterns': 'components', 'Horizontal Padding': 'padding'
+  };
+
+  let currentSection = null;
+  const lines = text.split('\n');
+  lines.forEach(line => {
+    line = line.trim();
+    Object.entries(sectionMap).forEach(([header, key]) => {
+      if(line === '## ' + header || line.startsWith('## ' + header)) currentSection = key;
+    });
+    if(currentSection && /^[-*] \[[ x]\]/.test(line)) {
+      const checked = /^[-*] \[x\]/i.test(line);
+      const check = line.replace(/^[-*] \[[ x]\]\s*/i, '');
+      ss[currentSection].push({ check, status: checked ? 'pass' : 'fail', notes: '' });
+    }
+    if(line.startsWith('|') && line.endsWith('|')) {
+      const cells = line.split('|').map(c => c.trim()).filter(c => c && !/^[-:]+$/.test(c));
+      if(cells.length >= 3 && (cells[0].includes('consistency') || cells[0].includes('Back button') || cells[0].includes('Safe area') || cells[0].includes('Content start') || cells[0].includes('padding') || cells[0].includes('Spacing') || cells[0].includes('Typography') || cells[0].includes('Color') || cells[0].includes('Component'))) {
+        if(cells[1] && cells[1] !== 'Status') {
+          const status = cells[1].toLowerCase();
+          if(status && status !== 'pass' && status !== '') {
+            ss.issues.push({
+              type: 'consistency', desc: cells[0],
+              screens: 'all', expected: 'consistent', actual: cells[1],
+              fix: cells[2] || '', status: 'open'
+            });
+          }
+        }
+      }
+    }
+  });
+
+  const devSection = text.split('Intentional deviations');
+  if(devSection.length > 1) {
+    const devLines = devSection[1].split('\n');
+    devLines.forEach(line => {
+      line = line.trim();
+      if(line.startsWith('|') && line.endsWith('|')) {
+        const cells = line.split('|').map(c => c.trim()).filter(c => c && !/^[-:]+$/.test(c));
+        if(cells.length >= 3 && cells[0] !== 'Screen' && cells[0]) {
+          ss.intentionalDeviations.push({ screen: cells[0], what: cells[1], why: cells[2] });
+        }
+      }
+    });
+  }
+
+  return ss;
+}
+
+function parseTodoFile(text, screen, prefix) {
+  const lines = text.split('\n');
+
+  const passMatch = text.match(/Pass:\s*(\d+)/i);
+  if(passMatch) screen.currentPass = parseInt(passMatch[1]);
+
+  let section = null;
+  let currentTodo = null;
+
+  for(let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    if(/^##\s+Open/i.test(line)) { section = 'open'; continue; }
+    if(/^##\s+Resolved/i.test(line)) { section = 'resolved'; continue; }
+    if(/^##\s+Rejected/i.test(line)) { section = 'rejected'; continue; }
+    if(/^##\s+Waived/i.test(line)) { section = 'waived'; continue; }
+    if(/^##\s+Pass Summary/i.test(line)) { section = 'summary'; continue; }
+
+    if(line.startsWith('```') || line.startsWith('<!--') || line.startsWith('-->') || (!line.trim() && !currentTodo)) continue;
+
+    // Parse TODO items: - [ ] type | layer: description
+    const todoMatch = line.match(/^-\s\[([ x])\]\s+(\w+)\s*\|\s*(.+?):\s*(.+)/i);
+    if(todoMatch) {
+      if(currentTodo) screen.todos.push(currentTodo);
+      const todoType = normalizeType(todoMatch[2]);
+      const isDone = todoMatch[1].toLowerCase() === 'x';
+      currentTodo = {
+        type: todoType,
+        layer: todoMatch[3].trim(),
+        desc: todoMatch[4].trim(),
+        element: '', expected: '', actual: '',
+        state: '', viewport: '',
+        evidence: '', fix: '', risk: '',
+        regressionAttempts: 0,
+        status: section === 'resolved' || isDone ? 'resolved' : (section === 'rejected' ? 'rejected' : (section === 'waived' ? 'waived' : 'open')),
+        foundBy: '', foundInPass: null,
+        resolvedInPass: null, resolvedCommit: null,
+        fixVerdict: null, fixVerdictEvidence: null,
+        rejectedReason: null, rejectedNeeds: null,
+        waiverBy: null, waiverReason: null
+      };
+      continue;
+    }
+
+    if(currentTodo && /^\s{2,}/.test(line)) {
+      const trimmed = line.trim();
+      const kv = trimmed.split(/:\s*(.+)/);
+      if(kv.length >= 2) {
+        const key = kv[0].trim().toLowerCase();
+        const val = kv[1].trim();
+        switch(key) {
+          case 'element': currentTodo.element = val; break;
+          case 'expected': {
+            const parts = val.split(/\s*\|\s*actual:\s*/i);
+            currentTodo.expected = parts[0];
+            if(parts[1]) currentTodo.actual = parts[1];
+            else currentTodo.actual = val;
+            break;
+          }
+          case 'actual': if(!currentTodo.actual) currentTodo.actual = val; break;
+          case 'state': {
+            const parts = val.split(/\s*@\s*/);
+            currentTodo.state = parts[0];
+            if(parts[1]) currentTodo.viewport = parts[1];
+            break;
+          }
+          case 'evidence': currentTodo.evidence = val; break;
+          case 'fix': currentTodo.fix = val; break;
+          case 'risk': currentTodo.risk = val; break;
+          case 'regression_attempts': currentTodo.regressionAttempts = parseInt(val) || 0; break;
+          case 'found': {
+            const m = val.match(/(agent[a-f]|visual-sanity|consistency|designer)\s+pass\s+(\d+)/i);
+            if(m) { currentTodo.foundBy = m[1].toLowerCase(); currentTodo.foundInPass = parseInt(m[2]); }
+            break;
+          }
+          case 'fixed': {
+            const m = val.match(/pass\s+(\d+)/i); if(m) currentTodo.resolvedInPass = parseInt(m[1]);
+            const cm = val.match(/commit\s+(\S+)/i); if(cm) currentTodo.resolvedCommit = cm[1];
+            break;
+          }
+          case 'verifier': {
+            const parts = val.split(/\s*\|\s*/);
+            currentTodo.fixVerdict = parts[0].trim().toLowerCase();
+            currentTodo.fixVerdictEvidence = parts[1] || '';
+            break;
+          }
+          case 'rejected': currentTodo.rejectedReason = val; break;
+          case 'needs': currentTodo.rejectedNeeds = val; break;
+          case 'waiver_by': currentTodo.waiverBy = val; break;
+          case 'reason': currentTodo.waiverReason = val; break;
+        }
+      }
+      continue;
+    }
+
+    if(currentTodo && line.trim() && !line.startsWith('|') && !line.startsWith('#')) {
+      screen.todos.push(currentTodo);
+      currentTodo = null;
+    }
+
+    if(section === 'summary' && line.startsWith('|') && line.endsWith('|')) {
+      const cells = line.split('|').map(c => c.trim()).filter(Boolean);
+      if(cells.length >= 11 && /^\d+$/.test(cells[0])) {
+        screen.passes.push({
+          pass: parseInt(cells[0]),
+          newItems: parseInt(cells[1]) || 0,
+          resolved: parseInt(cells[2]) || 0,
+          rejected: parseInt(cells[3]) || 0,
+          stillOpen: parseInt(cells[4]) || 0,
+          regressions: parseInt(cells[5]) || 0,
+          counts: {
+            mechanical: parseInt(cells[6]) || 0,
+            consistency: parseInt(cells[7]) || 0,
+            designer: parseInt(cells[8]) || 0
+          }
+        });
+      }
+    }
+  }
+  if(currentTodo) screen.todos.push(currentTodo);
+}
+
+function parseFixLog(text, screen, prefix) {
+  const lines = text.split('\n');
+  let inTable = false;
+  let passNum = 1;
+  let headers = [];
+
+  lines.forEach(line => {
+    line = line.trim();
+    const passHeader = line.match(/^##\s+Pass\s+(\d+)/i);
+    if(passHeader) { passNum = parseInt(passHeader[1]); inTable = false; return; }
+    if(line.startsWith('|') && line.endsWith('|')) {
+      const cells = line.split('|').map(c => c.trim());
+      if(cells.every(c => /^[-:]+$/.test(c))) { inTable = true; return; }
+      if(!inTable) { headers = cells.filter(Boolean); return; }
+      const data = cells.filter(c => c !== '');
+      if(data.length >= 7 && headers.length >= 7) {
+        const beforeMatch = (data[4]||'').match(/\]\(([^)]+)\)/);
+        const afterMatch = (data[5]||'').match(/\]\(([^)]+)\)/);
+        screen.fixLog.push({
+          num: parseInt(data[0]) || screen.fixLog.length + 1,
+          issue: data[2] || '',
+          type: normalizeType(data[1]),
+          fix: data[3] || '',
+          beforeImg: beforeMatch ? getImageUrl(beforeMatch[1].replace('../','')) : '',
+          afterImg: afterMatch ? getImageUrl(afterMatch[1].replace('../','')) : '',
+          verdict: data[6] || '',
+          verdictStatus: (data[6]||'').toLowerCase().startsWith('pass') ? 'pass' : 'fail',
+          pass: passNum
+        });
+      }
+    } else { inTable = false; }
+  });
+}
+
+function parsePatterns(text, data) {
+  const lines = text.split('\n');
+  let currentPattern = null;
+  let inRecurring = false;
+  let headers = [];
+
+  lines.forEach(line => {
+    line = line.trim();
+    if(/^###\s+/.test(line) && !line.startsWith('### Add')) {
+      if(currentPattern) data.patterns.push(currentPattern);
+      currentPattern = { title: line.replace(/^###\s+/, ''), context: '', mistake: '', correction: '', rootCause: '', verifiedBy: '' };
+      return;
+    }
+    if(currentPattern && /^[-*]\s/.test(line)) {
+      const m = line.match(/^[-*]\s+\*\*(.+?):\*\*\s*(.+)/);
+      if(m) {
+        const key = m[1].toLowerCase().replace(/\s+/g,'');
+        const val = m[2].trim();
+        if(key === 'context') currentPattern.context = val;
+        else if(key === 'mistake') currentPattern.mistake = val;
+        else if(key === 'correction') currentPattern.correction = val;
+        else if(key === 'rootcause') currentPattern.rootCause = val;
+        else if(key === 'verifiedby') currentPattern.verifiedBy = val;
+      }
+      return;
+    }
+    if(line.startsWith('## Recurring')) { if(currentPattern) { data.patterns.push(currentPattern); currentPattern = null; } inRecurring = true; return; }
+    if(inRecurring && line.startsWith('|') && line.endsWith('|')) {
+      const cells = line.split('|').map(c => c.trim()).filter(c => c && !/^[-:]+$/.test(c));
+      if(cells.length >= 4 && cells[0] !== 'Pattern') {
+        data.recurringIssues.push({ pattern: cells[0], screens: cells[1], rootCause: cells[2], resolved: cells[3].toLowerCase().includes('resolved') });
+      }
+    }
+  });
+  if(currentPattern) data.patterns.push(currentPattern);
+}
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let currentView = 'overview';
+let currentScreenId = null;
+let auditFilter = 'all';
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+const $ = (s, p=document) => p.querySelector(s);
+const el = (tag, cls, html) => { const e=document.createElement(tag); if(cls)e.className=cls; if(html!=null)e.innerHTML=html; return e; };
+const typeClass = t => TODO_TYPES.includes((t||'').toLowerCase()) ? (t||'').toLowerCase() : 'mechanical';
+const statusClass = s => ({DONE:'done','IN PROGRESS':'progress',BLOCKED:'blocked','NOT STARTED':'notstart'}[s]||'notstart');
+const esc = s => { if(!s) return ''; const d=document.createElement('div'); d.textContent=s; return d.innerHTML; };
+const totalFixes = () => DATA.screens.reduce((a,s)=>a+s.fixLog.length,0);
+const sumTypes = (types) => DATA.screens.reduce((a,s)=>{ types.forEach(t=>a[t]+=s.counts[t]||0); return a; }, emptyTypeCounts());
+const totalOpenTodos = () => DATA.screens.reduce((a,s)=>a+s.todos.filter(t=>t.status==='open').length,0);
+const totalStuckTodos = () => DATA.screens.reduce((a,s)=>a+s.todos.filter(t=>t.status==='open'&&(t.regressionAttempts||0)>=3).length,0);
+const lightbox = src => { if(!src) return; $('#lightbox-img').src=src; $('#lightbox').classList.add('active'); };
+
+function maxPass() {
+  let m = 0;
+  DATA.screens.forEach(s => { if(s.currentPass>m) m=s.currentPass; s.passes.forEach(p=>{ if(p.pass>m) m=p.pass; }); });
+  return m;
+}
+
+function isStuck(t) {
+  return t.status === 'open' && (t.regressionAttempts || 0) >= 3;
+}
+
+/* ============================================================
+   RENDER: Navigation
+   ============================================================ */
+function renderNav() {
+  const nav = $('#nav');
+  nav.innerHTML = '<div class="nav-brand">UI Review</div>';
+  const items = [
+    ['overview','Overview'],
+    ['screens','Screens'],
+    ['gallery','Gallery'],
+    ['consistency','Consistency'],
+    ['passes','Pass History'],
+    ['audit','Agent Audit'],
+    ['patterns','Patterns'],
+    ['metrics','Performance']
+  ];
+  items.forEach(([id,label]) => {
+    const b = el('button','nav-item'+(currentView===id?' active':''),label);
+    b.onclick = () => { currentView=id; currentScreenId=null; renderNav(); renderMain(); };
+    nav.appendChild(b);
+  });
+  nav.appendChild(el('div','nav-footer','Loaded from folder'));
+}
+
+/* ============================================================
+   RENDER: Main dispatcher
+   ============================================================ */
+function renderMain() {
+  const main = $('#main');
+  main.innerHTML = '';
+  if(currentView==='overview') renderOverview(main);
+  else if(currentView==='screens') renderScreens(main);
+  else if(currentView==='gallery') renderGallery(main);
+  else if(currentView==='consistency') renderConsistency(main);
+  else if(currentView==='passes') renderPasses(main);
+  else if(currentView==='audit') renderAudit(main);
+  else if(currentView==='patterns') renderPatterns(main);
+  else if(currentView==='metrics') renderMetrics(main);
+}
+
+/* ============================================================
+   VIEW: Overview
+   ============================================================ */
+function renderOverview(p) {
+  const counts = sumTypes(TYPE_ORDER);
+  const fixes = totalFixes();
+  const open = totalOpenTodos();
+  const stuck = totalStuckTodos();
+  const mp = maxPass() || 1;
+
+  p.innerHTML = `
+    <div class="header">
+      <h1>${esc(DATA.project)} — UI Review</h1>
+      <div class="header-meta"><span>Generated: ${esc(DATA.generatedAt)}</span><span>Latest Pass: ${DATA.latestPass||mp}</span></div>
+    </div>
+    <div class="banner ${DATA.status==='converged'?'converged':DATA.status==='blocked'?'blocked':'in-progress'}">
+      ${DATA.status==='converged'?'CONVERGED — all exit conditions met':DATA.status==='blocked'?'BLOCKED — stuck TODOs need human waiver':'IN PROGRESS — review loop running'}
+    </div>
+    <div class="cards">
+      <div class="card accent"><div class="n">${DATA.screens.length}</div><div class="l">Screens</div></div>
+      <div class="card open"><div class="n">${open}</div><div class="l">Open TODOs</div></div>
+      <div class="card stuck"><div class="n">${stuck}</div><div class="l">Stuck (≥3)</div></div>
+      <div class="card mechanical"><div class="n">${counts.mechanical}</div><div class="l">Mechanical</div></div>
+      <div class="card consistency"><div class="n">${counts.consistency}</div><div class="l">Consistency</div></div>
+      <div class="card designer"><div class="n">${counts.designer}</div><div class="l">Designer</div></div>
+      <div class="card pass"><div class="n">${fixes}</div><div class="l">Fixes Applied</div></div>
+    </div>
+  `;
+
+  const passCounts = {};
+  for(let i=1;i<=mp;i++) passCounts[i]=emptyTypeCounts();
+  DATA.screens.forEach(s => {
+    s.passes.forEach(p => {
+      if(!passCounts[p.pass]) passCounts[p.pass]=emptyTypeCounts();
+      Object.assign(passCounts[p.pass], p.counts || {});
+    });
+  });
+  const maxC = Math.max(1,...Object.values(passCounts).reduce((a,c)=>{a.push(TYPE_ORDER.reduce((sum,t)=>sum+(c[t]||0),0));return a;},[]));
+  let bars = '';
+  Object.entries(passCounts).forEach(([pass,c]) => {
+    const tot=TYPE_ORDER.reduce((sum,t)=>sum+(c[t]||0),0)/maxC*100;
+    let segs='';
+    TYPE_ORDER.forEach(t=>{
+      const h=(c[t]||0)/maxC*100;
+      if(h>0) segs+=`<div class="chart-seg ${t}" style="height:${h||0}%"></div>`;
+    });
+    bars += `<div class="chart-col"><div class="chart-stack" style="height:${Math.max(tot,2)}%">${segs}</div><div class="chart-label">P${pass}</div></div>`;
+  });
+  p.appendChild(el('div','chart-card',`<h3>Convergence Across All Passes</h3><div class="chart-bars">${bars}</div>
+    <div class="chart-legend">
+      <span><div class="dot mechanical"></div>Mechanical</span>
+      <span><div class="dot consistency"></div>Consistency</span>
+      <span><div class="dot designer"></div>Designer</span>
+      <span><div class="dot waived"></div>Waived</span>
+      <span><div class="dot rejected"></div>Rejected</span>
+    </div>`));
+
+  p.appendChild(el('div','section-title','Screen Status'));
+  const tbl = el('table','',`<thead><tr><th>Screen</th><th>Pass</th><th>Open</th><th>Mech</th><th>Cons</th><th>Des</th><th>Stuck</th><th>Status</th></tr></thead>`);
+  const tb = el('tbody');
+  DATA.screens.forEach(s => {
+    const openCount = s.todos.filter(t=>t.status==='open').length;
+    const stuckCount = s.todos.filter(t=>t.status==='open'&&(t.regressionAttempts||0)>=3).length;
+    const r = el('tr');
+    r.innerHTML = `<td style="cursor:pointer;color:var(--accent)">${esc(s.name)}</td><td>${s.currentPass||0}</td>
+      <td style="color:${openCount?'var(--fail)':'var(--text-dimmer)'}">${openCount||0}</td>
+      <td style="color:${s.counts.mechanical?'var(--mechanical)':'var(--text-dimmer)'}">${s.counts.mechanical||0}</td>
+      <td style="color:${s.counts.consistency?'var(--consistency)':'var(--text-dimmer)'}">${s.counts.consistency||0}</td>
+      <td style="color:${s.counts.designer?'var(--designer)':'var(--text-dimmer)'}">${s.counts.designer||0}</td>
+      <td style="color:${stuckCount?'var(--stuck)':'var(--text-dimmer)'}">${stuckCount||0}</td>
+      <td><span class="badge ${statusClass(s.status)}">${esc(s.status)}</span></td>`;
+    r.onclick = () => { currentView='screens'; currentScreenId=s.id; renderNav(); renderMain(); };
+    tb.appendChild(r);
+  });
+  tbl.appendChild(tb);
+  p.appendChild(tbl);
+}
+
+/* ============================================================
+   VIEW: Screens (grid → detail)
+   ============================================================ */
+function renderScreens(p) {
+  if(currentScreenId) { renderScreenDetail(p); return; }
+  p.appendChild(el('div','header',`<h1>Screens</h1>`));
+  const grid = el('div','screen-grid');
+  DATA.screens.forEach(s => {
+    const card = el('div','screen-card');
+    const maxC = Math.max(1,...s.passes.map(p=>TYPE_ORDER.reduce((sum,t)=>sum+(p.counts[t]||0),0)));
+    let spark = '';
+    s.passes.forEach(p => {
+      const tot=TYPE_ORDER.reduce((sum,t)=>sum+(p.counts[t]||0),0);
+      const h = tot/maxC*100;
+      spark += `<div class="spark-bar" style="height:${Math.max(h,4)}%;background:${tot===0?'var(--pass)':'var(--'+TYPE_ORDER[0]+')'}"></div>`;
+    });
+    const openCount = s.todos.filter(t=>t.status==='open').length;
+    const stuckCount = s.todos.filter(t=>t.status==='open'&&(t.regressionAttempts||0)>=3).length;
+    card.innerHTML = `
+      <h3>${esc(s.name)}</h3>
+      <div class="badges">
+        <span class="badge ${statusClass(s.status)}">${esc(s.status)}</span>
+        <span class="badge mechanical">Mech:${s.counts.mechanical||0}</span>
+        <span class="badge consistency">Cons:${s.counts.consistency||0}</span>
+        <span class="badge designer">Des:${s.counts.designer||0}</span>
+        ${stuckCount?`<span class="badge stuck">Stuck:${stuckCount}</span>`:''}
+      </div>
+      <div class="meta">Pass ${s.currentPass||0} • ${s.fixLog.length} fixes • ${openCount} open TODOs</div>
+      ${spark?`<div class="sparkline">${spark}</div>`:''}
+    `;
+    card.onclick = () => { currentScreenId=s.id; renderMain(); };
+    grid.appendChild(card);
+  });
+  p.appendChild(grid);
+}
+
+function renderScreenDetail(p) {
+  const s = DATA.screens.find(x=>x.id===currentScreenId);
+  if(!s) { currentScreenId=null; renderScreens(p); return; }
+  p.appendChild(el('button','back-btn','← Back to Screens'));
+  p.querySelector('.back-btn').onclick = () => { currentScreenId=null; renderMain(); };
+  const openCount = s.todos.filter(t=>t.status==='open').length;
+  const stuckCount = s.todos.filter(t=>t.status==='open'&&(t.regressionAttempts||0)>=3).length;
+  p.appendChild(el('div','header',`<h1>${esc(s.name)}</h1>
+    <div class="header-meta"><span>Pass ${s.currentPass||0}</span><span>${s.fixLog.length} fixes</span><span>${openCount} open</span></div>`));
+  p.appendChild(el('div','',`<div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap">
+    <span class="badge ${statusClass(s.status)}">${esc(s.status)}</span>
+    <span class="badge mechanical">Mech: ${s.counts.mechanical||0}</span>
+    <span class="badge consistency">Cons: ${s.counts.consistency||0}</span>
+    <span class="badge designer">Des: ${s.counts.designer||0}</span>
+    <span class="badge open">Open: ${openCount}</span>
+    ${stuckCount?`<span class="badge stuck">Stuck: ${stuckCount}</span>`:''}
+  </div>`));
+
+  if(s.passes.length) {
+    const maxC = Math.max(1,...s.passes.map(p=>TYPE_ORDER.reduce((sum,t)=>sum+(p.counts[t]||0),0)));
+    let bars = '';
+    s.passes.forEach(p => {
+      const tot=TYPE_ORDER.reduce((sum,t)=>sum+(p.counts[t]||0),0);
+      const h=tot/maxC*100;
+      let segs='';
+      TYPE_ORDER.forEach(t=>{
+        const th=(p.counts[t]||0)/maxC*100;
+        if(th>0) segs+=`<div class="chart-seg ${t}" style="height:${th||0}%"></div>`;
+      });
+      bars += `<div class="chart-col"><div class="chart-stack" style="height:${Math.max(h,2)}%">${segs}</div><div class="chart-label">P${p.pass}</div></div>`;
+    });
+    p.appendChild(el('div','chart-card',`<h3>Convergence — ${esc(s.name)}</h3><div class="chart-bars">${bars}</div>
+      <div class="chart-legend">
+        <span><div class="dot mechanical"></div>Mechanical</span>
+        <span><div class="dot consistency"></div>Consistency</span>
+        <span><div class="dot designer"></div>Designer</span>
+      </div>`));
+  }
+
+  if(s.fixLog.length) {
+    p.appendChild(el('div','section-title','Fix Log'));
+    let rows = '';
+    s.fixLog.forEach(f => {
+      rows += `<tr>
+        <td>${f.num}</td>
+        <td>${esc(f.issue)}</td>
+        <td><span class="badge ${typeClass(f.type)}">${esc(f.type)}</span></td>
+        <td><code class="inline">${esc(f.fix)}</code></td>
+        <td class="${f.verdictStatus==='pass'?'pass':'fail'}">${esc(f.verdict)}</td>
+        <td style="font-size:10px;color:var(--text-dim)">P${f.pass}</td>
+      </tr>`;
+    });
+    p.appendChild(el('table','',`<thead><tr><th>#</th><th>Issue</th><th>Type</th><th>Fix</th><th>Verdict</th><th>Pass</th></tr></thead><tbody>${rows}</tbody>`));
+  }
+
+  const openTodos = s.todos.filter(t=>t.status==='open').sort((a,b)=>(b.regressionAttempts||0)-(a.regressionAttempts||0));
+  const rejected = s.todos.filter(t=>t.status==='rejected');
+  const resolved = s.todos.filter(t=>t.status==='resolved');
+  const waived = s.todos.filter(t=>t.status==='waived');
+
+  if(openTodos.length) { p.appendChild(el('div','section-title',`Open TODOs (${openTodos.length})`)); openTodos.forEach(t => p.appendChild(renderTodo(t))); }
+  if(rejected.length) { p.appendChild(el('div','section-title',`Rejected (${rejected.length})`)); rejected.forEach(t => p.appendChild(renderTodo(t))); }
+  if(waived.length) { p.appendChild(el('div','section-title',`Waived (${waived.length})`)); waived.forEach(t => p.appendChild(renderTodo(t))); }
+  if(resolved.length) { p.appendChild(el('div','section-title',`Resolved (${resolved.length})`)); resolved.forEach(t => p.appendChild(renderTodo(t))); }
+
+  if(s.comparisons && s.comparisons.length) {
+    p.appendChild(el('div','section-title','Before / After'));
+    s.comparisons.forEach(c => {
+      const row = el('div','ba-row');
+      row.innerHTML = `
+        <div class="ba-box">
+          <div class="ba-label">Before — Pass ${c.beforePass}</div>
+          ${c.beforeImg?`<img src="${esc(c.beforeImg)}" alt="Before" onclick="document.getElementById('lightbox-img').src='${esc(c.beforeImg)}';document.getElementById('lightbox').classList.add('active')">`:'<div class="ba-empty">No screenshot</div>'}
+        </div>
+        <div class="ba-box">
+          <div class="ba-label">After — Pass ${c.afterPass}</div>
+          ${c.afterImg?`<img src="${esc(c.afterImg)}" alt="After" onclick="document.getElementById('lightbox-img').src='${esc(c.afterImg)}';document.getElementById('lightbox').classList.add('active')">`:'<div class="ba-empty">No screenshot</div>'}
+        </div>`;
+      p.appendChild(el('div','',`<div style="font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text-dim)">${esc(c.state)} — ${esc(c.viewport)}</div>`));
+      p.appendChild(row);
+    });
+  }
+}
+
+/* ============================================================
+   VIEW: Gallery
+   ============================================================ */
+function renderGallery(p) {
+  p.appendChild(el('div','header','<h1>Screenshot Gallery</h1>'));
+  p.appendChild(el('div','','<div style="font-size:12px;color:var(--text-dim);margin-bottom:16px">All screenshots across every screen, state, and pass. Click any image to enlarge.</div>'));
+  if(!DATA.screens.length) { p.appendChild(el('div','empty','No screens yet.')); return; }
+  const mp = maxPass();
+  const filterRow = el('div','filters');
+  let galleryPass = window._galleryPass || 'all';
+  const passBtns = [['all','All Passes']];
+  for(let i=1;i<=mp;i++) passBtns.push([String(i),'Pass '+i]);
+  passBtns.forEach(([val,label])=>{
+    const b=el('button','filter'+(galleryPass===val?' active':''),label);
+    b.onclick=()=>{window._galleryPass=val;renderMain();};
+    filterRow.appendChild(b);
+  });
+  p.appendChild(filterRow);
+
+  let any = false;
+  DATA.screens.forEach(s => {
+    const allShots = [];
+    if(s.comparisons) {
+      s.comparisons.forEach(c => {
+        if(galleryPass!=='all' && String(c.afterPass)!==galleryPass && String(c.beforePass)!==galleryPass) return;
+        if(c.beforeImg) allShots.push({src:c.beforeImg,label:(c.state||'')+' @ '+(c.viewport||'')+' — Pass '+c.beforePass+' (before)'});
+        if(c.afterImg) allShots.push({src:c.afterImg,label:(c.state||'')+' @ '+(c.viewport||'')+' — Pass '+c.afterPass+' (after)'});
+      });
+    }
+    if(s.screenshots) {
+      s.screenshots.forEach(sh => {
+        if(galleryPass!=='all' && String(sh.pass)!==galleryPass) return;
+        allShots.push({src:sh.src,label:(sh.state||'')+' @ '+(sh.viewport||'')+' — Pass '+sh.pass});
+      });
+    }
+    if(!allShots.length) return;
+    any = true;
+    const sec = el('div','screen-section');
+    sec.innerHTML = '<div class="screen-header"><h2>'+esc(s.name)+'</h2><div class="badges"><span class="badge '+statusClass(s.status)+'">'+esc(s.status)+'</span></div></div>';
+    const grid = el('div','','');
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px';
+    allShots.forEach(sh => {
+      const box = el('div','ba-box');
+      box.style.cursor='pointer';
+      box.innerHTML = '<div class="ba-label">'+esc(sh.label)+'</div><img src="'+esc(sh.src)+'" alt="'+esc(sh.label)+'" loading="lazy" style="width:100%;display:block;background:#fff" onclick="document.getElementById(\'lightbox-img\').src=\''+esc(sh.src)+'\';document.getElementById(\'lightbox\').classList.add(\'active\')">';
+      grid.appendChild(box);
+    });
+    sec.appendChild(grid);
+    p.appendChild(sec);
+  });
+  if(!any) p.appendChild(el('div','empty','No screenshots match this filter.'));
+}
+
+/* ============================================================
+   VIEW: Consistency
+   ============================================================ */
+function renderConsistency(p) {
+  p.appendChild(el('div','header','<h1>Cross-Screen Consistency</h1>'));
+  p.appendChild(el('div','','<div style="font-size:12px;color:var(--text-dim);margin-bottom:16px">Shared patterns across all screens. Figma is source of truth — intentional deviations are documented.</div>'));
+  const ss = DATA.systemSpec;
+  if(!ss) { p.appendChild(el('div','empty','No system spec found. Create ui-review/system-spec.md.')); return; }
+  const categories = [
+    ['safeAreas','Safe Areas'],['navigation','Navigation'],['contentStart','Content Start Position'],
+    ['padding','Horizontal Padding'],['spacingScale','Spacing Scale'],['typography','Typography Scale'],
+    ['colors','Color Tokens'],['components','Component Patterns']
+  ];
+  categories.forEach(([key,label]) => {
+    const checks = ss[key];
+    if(!checks || !checks.length) return;
+    const card = el('div','chart-card');
+    let rows=''; let allPass=true;
+    checks.forEach(c => {
+      const st = c.status==='pass'||c.status===true;
+      if(!st) allPass=false;
+      rows += `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px">
+        <span class="badge ${st?'pass':'fail'}">${st?'PASS':'FAIL'}</span>
+        <span style="flex:1">${esc(c.check)}</span>
+        <span style="color:var(--text-dim);font-size:11px">${esc(c.notes||'')}</span>
+      </div>`;
+    });
+    card.innerHTML = `<h3 style="margin-bottom:8px">${allPass?'<span class="badge pass">ALL PASS</span>':'<span class="badge fail">ISSUES</span>'} ${label}</h3>${rows}`;
+    p.appendChild(card);
+  });
+  if(ss.intentionalDeviations && ss.intentionalDeviations.length) {
+    p.appendChild(el('div','section-title','Intentional Deviations (from Figma)'));
+    let rows='';
+    ss.intentionalDeviations.forEach(d => { rows += `<tr><td>${esc(d.screen)}</td><td>${esc(d.what)}</td><td>${esc(d.why)}</td></tr>`; });
+    p.appendChild(el('table','',`<thead><tr><th>Screen</th><th>What Differs</th><th>Why (Figma Intent)</th></tr></thead><tbody>${rows}</tbody>`));
+  }
+  if(ss.issues && ss.issues.length) {
+    p.appendChild(el('div','section-title','Consistency Issues'));
+    ss.issues.forEach(issue => {
+      const d = el('div','todo');
+      d.innerHTML = `<div class="todo-head">
+        <span class="badge ${typeClass(issue.type)}">${esc(issue.type)}</span>
+        <span class="badge layer">consistency</span>
+        <span class="desc">${esc(issue.desc)}</span>
+      </div>
+      <div class="todo-meta">
+        <strong>screens:</strong> ${esc(issue.screens)}<br>
+        <strong>expected:</strong> ${esc(issue.expected)} | <strong>actual:</strong> ${esc(issue.actual)}<br>
+        <strong>fix:</strong> ${esc(issue.fix)} | <strong>status:</strong> ${esc(issue.status||'open')}
+      </div>`;
+      p.appendChild(d);
+    });
+  }
+}
+
+function renderTodo(t) {
+  const stuck = isStuck(t);
+  const d = el('div','todo'+(t.status==='resolved'?' resolved':'')+(t.status==='rejected'?' rejected':'')+(stuck?' stuck':''));
+  let audit = '';
+  if(t.foundBy) audit += `<div class="audit-step"><span class="step-label">Found by:</span><span class="step-val"><span class="badge agent">${esc(t.foundBy)}</span> in pass ${t.foundInPass||'?'}</span></div>`;
+  if(stuck) audit += `<div class="audit-step"><span class="step-label">Stuck:</span><span class="step-val stuck">${t.regressionAttempts||0} regression attempts</span></div>`;
+  if(t.status==='rejected') audit += `<div class="audit-step"><span class="step-label">Rejected:</span><span class="step-val warn">${esc(t.rejectedReason||'—')}</span></div>`;
+  if(t.status==='rejected' && t.rejectedNeeds) audit += `<div class="audit-step"><span class="step-label">Needs:</span><span class="step-val">${esc(t.rejectedNeeds)}</span></div>`;
+  if(t.status==='waived') {
+    audit += `<div class="audit-step"><span class="step-label">Waived by:</span><span class="step-val">${esc(t.waiverBy||'—')}</span></div>`;
+    if(t.waiverReason) audit += `<div class="audit-step"><span class="step-label">Reason:</span><span class="step-val">${esc(t.waiverReason)}</span></div>`;
+  }
+  if(t.status==='resolved') {
+    audit += `<div class="audit-step"><span class="step-label">Fixed in:</span><span class="step-val">pass ${t.resolvedInPass||'?'}</span></div>`;
+    if(t.resolvedCommit) audit += `<div class="audit-step"><span class="step-label">Commit:</span><span class="step-val"><code class="inline">${esc(t.resolvedCommit)}</code></span></div>`;
+  }
+  if(t.fixVerdict) audit += `<div class="audit-step"><span class="step-label">Verifier:</span><span class="step-val ${t.fixVerdict}">${esc(t.fixVerdictEvidence||t.fixVerdict)}</span></div>`;
+  d.innerHTML = `
+    <div class="todo-head">
+      <span class="badge ${typeClass(t.type)}">${esc(t.type)}</span>
+      <span class="badge layer">${esc(t.layer)}</span>
+      <span class="desc">${esc(t.desc)}</span>
+    </div>
+    <div class="todo-meta">
+      <strong>expected:</strong> ${esc(t.expected)} | <strong>actual:</strong> ${esc(t.actual)}<br>
+      <strong>element:</strong> <code>${esc(t.element)}</code> | <strong>state:</strong> ${esc(t.state||'—')} @ ${esc(t.viewport||'—')}<br>
+      <strong>evidence:</strong> ${esc(t.evidence||'—')}<br>
+      <strong>fix:</strong> ${esc(t.fix||'—')} | <strong>risk:</strong> ${esc(t.risk||'—')}
+    </div>
+    ${audit?`<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border)">${audit}</div>`:''}
+  `;
+  return d;
+}
+
+/* ============================================================
+   VIEW: Pass History
+   ============================================================ */
+function renderPasses(p) {
+  p.appendChild(el('div','header','<h1>Pass History</h1>'));
+  p.appendChild(el('div','','<div style="font-size:12px;color:var(--text-dim);margin-bottom:16px">Timeline of every pass across all screens — new items, resolved, rejected, still open, regressions.</div>'));
+  const passData = {};
+  DATA.screens.forEach(s => {
+    s.passes.forEach(p => {
+      if(!passData[p.pass]) passData[p.pass]={pass:p.pass,screens:[],newItems:0,resolved:0,rejected:0,stillOpen:0,regressions:0,mechanical:0,consistency:0,designer:0};
+      passData[p.pass].screens.push(s.name);
+      passData[p.pass].newItems+=p.newItems||0;
+      passData[p.pass].resolved+=p.resolved||0;
+      passData[p.pass].rejected+=p.rejected||0;
+      passData[p.pass].stillOpen+=p.stillOpen||0;
+      passData[p.pass].regressions+=p.regressions||0;
+      if(p.counts){
+        passData[p.pass].mechanical+=p.counts.mechanical||0;
+        passData[p.pass].consistency+=p.counts.consistency||0;
+        passData[p.pass].designer+=p.counts.designer||0;
+      }
+    });
+  });
+  if(!Object.keys(passData).length) { p.appendChild(el('div','empty','No pass data yet.')); return; }
+  let rows='';
+  Object.values(passData).sort((a,b)=>a.pass-b.pass).forEach(pd=>{
+    rows+=`<tr>
+      <td><strong>P${pd.pass}</strong></td>
+      <td>${pd.screens.join(', ')}</td>
+      <td style="color:var(--mechanical)">${pd.newItems}</td>
+      <td style="color:var(--pass)">${pd.resolved}</td>
+      <td style="color:var(--warn)">${pd.rejected}</td>
+      <td style="color:var(--fail)">${pd.stillOpen}</td>
+      <td style="color:var(--stuck)">${pd.regressions}</td>
+      <td><span class="badge mechanical">M:${pd.mechanical}</span> <span class="badge consistency">C:${pd.consistency}</span> <span class="badge designer">D:${pd.designer}</span></td>
+    </tr>`;
+  });
+  p.appendChild(el('table','',`<thead><tr><th>Pass</th><th>Screens</th><th>New Items</th><th>Resolved</th><th>Rejected</th><th>Still Open</th><th>Regressions</th><th>Type Mix</th></tr></thead><tbody>${rows}</tbody>`));
+}
+
+/* ============================================================
+   VIEW: Agent Audit
+   ============================================================ */
+function renderAudit(p) {
+  p.appendChild(el('div','header','<h1>Agent Audit Trail</h1>'));
+  p.appendChild(el('div','','<div style="font-size:12px;color:var(--text-dim);margin-bottom:16px">Every TODO with its full lifecycle: which agent found it, consolidator decision, fix agent action, verifier verdict.</div>'));
+  const filters = el('div','filters');
+  ['all','open','resolved','rejected','waived','stuck','pass','fail'].forEach(f=>{
+    const b=el('button','filter'+(auditFilter===f?' active':''),f.toUpperCase());
+    b.onclick=()=>{auditFilter=f;renderMain();};
+    filters.appendChild(b);
+  });
+  p.appendChild(filters);
+  const allTodos=[];
+  DATA.screens.forEach(s=>{ s.todos.forEach(t=>{ allTodos.push({...t,screenName:s.name}); }); });
+  const filtered = allTodos.filter(t=>{
+    if(auditFilter==='all') return true;
+    if(auditFilter==='open') return t.status==='open';
+    if(auditFilter==='resolved') return t.status==='resolved';
+    if(auditFilter==='rejected') return t.status==='rejected';
+    if(auditFilter==='waived') return t.status==='waived';
+    if(auditFilter==='stuck') return isStuck(t);
+    if(auditFilter==='pass') return t.fixVerdict==='pass';
+    if(auditFilter==='fail') return t.fixVerdict==='fail';
+    return true;
+  });
+  if(!filtered.length) { p.appendChild(el('div','empty','No TODOs match filter.')); return; }
+  let rows='';
+  filtered.forEach(t=>{
+    const tStuck = isStuck(t);
+    rows+=`<tr>
+      <td>${esc(t.screenName)}</td>
+      <td><span class="badge ${typeClass(t.type)}">${esc(t.type)}</span></td>
+      <td><span class="badge layer">${esc(t.layer)}</span></td>
+      <td>${esc(t.desc)}</td>
+      <td>${t.foundBy?`<span class="badge agent">${esc(t.foundBy)}</span>`:'<span class="step-val muted">—</span>'}</td>
+      <td>${t.status==='rejected'?'<span class="badge warn">REJECTED</span>':t.status==='resolved'?'<span class="badge pass">FIXED</span>':t.status==='waived'?'<span class="badge waived">WAIVED</span>':tStuck?'<span class="badge stuck">STUCK</span>':'<span class="badge notstart">OPEN</span>'}</td>
+      <td>${t.fixVerdict?`<span class="badge ${t.fixVerdict==='pass'?'pass':'fail'}">${t.fixVerdict.toUpperCase()}</span>`:'<span style="color:var(--text-dimmer)">—</span>'}</td>
+      <td style="font-size:10px;color:var(--text-dim)">${t.foundInPass||'—'}</td>
+    </tr>`;
+  });
+  p.appendChild(el('table','',`<thead><tr><th>Screen</th><th>Type</th><th>Layer</th><th>Issue</th><th>Found By</th><th>Status</th><th>Verifier</th><th>Pass</th></tr></thead><tbody>${rows}</tbody>`));
+  p.appendChild(el('div','section-title','Agent Performance'));
+  const agentStats={};
+  const allAgents = ['agenta','agentb','agentc','agentd','agente','agentf','visual-sanity','consistency','designer'];
+  allAgents.forEach(a=>agentStats[a]={found:0,rejected:0,resolved:0});
+  allTodos.forEach(t=>{
+    if(t.foundBy && agentStats[t.foundBy]){
+      agentStats[t.foundBy].found++;
+      if(t.status==='rejected') agentStats[t.foundBy].rejected++;
+      if(t.status==='resolved') agentStats[t.foundBy].resolved++;
+    }
+  });
+  let arows='';
+  Object.entries(agentStats).forEach(([a,st])=>{
+    if(st.found===0) return;
+    const rejRate=st.found?Math.round(st.rejected/st.found*100):0;
+    arows+=`<tr><td><span class="badge agent">${esc(a)}</span></td><td>${st.found}</td><td style="color:var(--pass)">${st.resolved}</td><td style="color:var(--warn)">${st.rejected}</td><td>${rejRate}%</td></tr>`;
+  });
+  p.appendChild(el('table','',`<thead><tr><th>Agent</th><th>Found</th><th>Resolved</th><th>Rejected</th><th>Rejection Rate</th></tr></thead><tbody>${arows}</tbody>`));
+}
+
+/* ============================================================
+   VIEW: Patterns
+   ============================================================ */
+function renderPatterns(p) {
+  p.appendChild(el('div','header','<h1>Learned Patterns</h1>'));
+  p.appendChild(el('div','','<div style="font-size:12px;color:var(--text-dim);margin-bottom:16px">Mistakes and corrections from <code class="inline">patterns.md</code>. Read at session start to prevent repeating.</div>'));
+  if(!DATA.patterns.length) { p.appendChild(el('div','empty','No patterns recorded yet.')); return; }
+  DATA.patterns.forEach(pt => {
+    p.appendChild(el('div','pattern',`<h4>${esc(pt.title)}</h4><ul>
+      <li><strong>Context:</strong> ${esc(pt.context)}</li>
+      <li><strong>Mistake:</strong> ${esc(pt.mistake)}</li>
+      <li><strong>Correction:</strong> ${esc(pt.correction)}</li>
+      <li><strong>Root cause:</strong> ${esc(pt.rootCause)}</li>
+      <li><strong>Verified by:</strong> ${esc(pt.verifiedBy)}</li>
+    </ul>`));
+  });
+  if(DATA.recurringIssues && DATA.recurringIssues.length) {
+    p.appendChild(el('div','section-title','Recurring Issues'));
+    let rows='';
+    DATA.recurringIssues.forEach(r=>{
+      rows+=`<tr><td>${esc(r.pattern)}</td><td>${esc(r.screens)}</td><td>${esc(r.rootCause)}</td><td><span class="badge ${r.resolved?'pass':'warn'}">${r.resolved?'RESOLVED':'OPEN'}</span></td></tr>`;
+    });
+    p.appendChild(el('table','',`<thead><tr><th>Pattern</th><th>Screens</th><th>Root Cause</th><th>Status</th></tr></thead><tbody>${rows}</tbody>`));
+  }
+}
+
+/* ============================================================
+   VIEW: Performance Metrics
+   ============================================================ */
+function renderMetrics(p) {
+  p.appendChild(el('div','header','<h1>Performance Metrics</h1>'));
+  const allTodos=[];
+  DATA.screens.forEach(s=>s.todos.forEach(t=>allTodos.push(t)));
+  const total=allTodos.length;
+  const resolved=allTodos.filter(t=>t.status==='resolved').length;
+  const rejected=allTodos.filter(t=>t.status==='rejected').length;
+  const waived=allTodos.filter(t=>t.status==='waived').length;
+  const open=allTodos.filter(t=>t.status==='open').length;
+  const stuck=allTodos.filter(isStuck);
+  const verified=allTodos.filter(t=>t.fixVerdict).length;
+  const vPass=allTodos.filter(t=>t.fixVerdict==='pass').length;
+  const vFail=allTodos.filter(t=>t.fixVerdict==='fail').length;
+  const fixes=totalFixes();
+  const rejRate=total?Math.round(rejected/total*100):0;
+  const fixSuccess=verified?Math.round(vPass/verified*100):0;
+  const stuckRate=open?Math.round(stuck.length/open*100):0;
+  const metrics=[
+    ['Fix Success Rate',fixSuccess,'var(--pass)'],
+    ['TODO Rejection Rate',rejRate,'var(--warn)'],
+    ['Open TODOs',total?Math.round(open/total*100):0,'var(--fail)'],
+    ['Stuck TODOs (≥3)',open?Math.round(stuck.length/open*100):0,'var(--stuck)'],
+  ];
+  let mhtml='';
+  metrics.forEach(([label,val,color])=>{
+    mhtml+=`<div class="metric-row"><span class="m-label">${label}</span><div class="m-bar"><div class="m-fill" style="width:${val}%;background:${color}"></div></div><span class="m-val">${val}%</span></div>`;
+  });
+  p.appendChild(el('div','chart-card',`<h3>Key Metrics</h3>${mhtml}`));
+  p.appendChild(el('div','section-title','Breakdown'));
+  let rows=`<tr><td>Total TODOs</td><td>${total}</td></tr>
+    <tr><td>Resolved</td><td style="color:var(--pass)">${resolved}</td></tr>
+    <tr><td>Open</td><td style="color:var(--fail)">${open}</td></tr>
+    <tr><td>Rejected (back to SCAN)</td><td style="color:var(--warn)">${rejected}</td></tr>
+    <tr><td>Waived</td><td style="color:var(--waived)">${waived}</td></tr>
+    <tr><td>Stuck (≥3 attempts)</td><td style="color:var(--stuck)">${stuck.length}</td></tr>
+    <tr><td>Fixes Applied</td><td>${fixes}</td></tr>
+    <tr><td>Verifier Pass</td><td style="color:var(--pass)">${vPass}</td></tr>
+    <tr><td>Verifier Fail</td><td style="color:var(--fail)">${vFail}</td></tr>`;
+  p.appendChild(el('table','',`<thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>${rows}</tbody>`));
+  const passData={};
+  DATA.screens.forEach(s=>s.passes.forEach(p=>{
+    if(!passData[p.pass])passData[p.pass]={new:0,resolved:0,rejected:0,regressions:0};
+    passData[p.pass].new+=p.newItems||0;
+    passData[p.pass].resolved+=p.resolved||0;
+    passData[p.pass].rejected+=p.rejected||0;
+    passData[p.pass].regressions+=p.regressions||0;
+  }));
+  if(Object.keys(passData).length){
+    p.appendChild(el('div','section-title','Items Per Pass'));
+    let prows='';
+    Object.values(passData).sort((a,b)=>a.pass-b.pass).forEach(pd=>{
+      prows+=`<tr><td><strong>P${pd.pass}</strong></td><td style="color:var(--mechanical)">${pd.new}</td><td style="color:var(--pass)">${pd.resolved}</td><td style="color:var(--warn)">${pd.rejected}</td><td style="color:var(--stuck)">${pd.regressions}</td></tr>`;
+    });
+    p.appendChild(el('table','',`<thead><tr><th>Pass</th><th>New Items</th><th>Resolved</th><th>Rejected</th><th>Regressions</th></tr></thead><tbody>${prows}</tbody>`));
+  }
+}
+</script>
+</body>
+</html>
