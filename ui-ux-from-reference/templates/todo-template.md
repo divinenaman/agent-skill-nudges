@@ -2,6 +2,7 @@
 
 - Source: `src/screens/<file>`
 - Reference: `<figma or screenshot>`
+- Mode: `<inspectable | visual-only>`
 - Pass: <N>
 
 ---
@@ -22,6 +23,8 @@
 ```
 
 `type`: `mechanical` | `consistency` | `designer` | `waived` | `rejected`
+
+**Visual-only mode:** `expected` carries its estimate and tolerance — `expected: ~16px (estimated, ±4px)`. The verdict is within tolerance, not exact delta. File TODOs only outside tolerance; `actual` and `measured` still come from DOM.
 
 <!-- Example:
 - [ ] mechanical | typography: Heading weight is Medium
@@ -66,6 +69,17 @@
   fix: set background-color to #0066FF in Button.tsx primary variant
   risk: none
   found: designer pass 1
+  regression_attempts: 0
+
+- [ ] mechanical | spacing: Section gap too tight (visual-only mode)
+  element: .content section + section
+  expected: ~24px (estimated, ±4px) | actual: 8px
+  measured: { element: .content section+section, property: marginTop, value: 8, expected: 24, delta: -16 }
+  state: home-default @ 375x812
+  evidence: pass1/home-default-375.png side-by-side with reference (density clearly tighter), DOM marginTop=8
+  fix: section margin → 24px in home.css
+  risk: page height grows; re-check scrolled state
+  found: agentB pass 1
   regression_attempts: 0
 -->
 

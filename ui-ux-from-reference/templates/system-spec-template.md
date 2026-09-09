@@ -2,11 +2,17 @@
 
 - Project: <name>
 - Reference: <figma or screenshots>
+- Mode: <inspectable | visual-only>
 - Date: <date>
 
-> **Figma is the source of truth.** This spec captures shared patterns across screens.
-> If Figma intentionally varies an element between screens, note it as `intentional` —
-> the implementation must match that intent. Unintended variation is a bug.
+> **Inspectable mode:** Figma is the source of truth. This spec captures shared patterns
+> across screens. If Figma intentionally varies an element between screens, note it as
+> `intentional` — the implementation must match that intent. Unintended variation is a bug.
+>
+> **Visual-only mode:** there is no Figma. Infer shared patterns from the reference
+> screenshots, snap every value to the standard scale, and mark it `~<value> (est, <confidence>)`.
+> Consistency across screens is inferred, not extracted — a single reference screenshot
+> means the whole spec is `confidence: low`.
 
 ---
 
@@ -49,7 +55,7 @@ Consistency rules (verify across all screens):
 
 ## Spacing Scale
 
-Shared spacing tokens used across all screens. Extract from Figma inspect.
+Shared spacing tokens used across all screens. Inspectable mode: extract from Figma inspect. Visual-only mode: infer from screenshots and snap to the 4px grid, marking values `~estimated`.
 
 | Token | Value | Used in |
 |-------|-------|---------|

@@ -2,7 +2,14 @@
 
 - Source: `src/screens/<file>`
 - Reference: `<figma or screenshot>`
+- Mode: `<inspectable | visual-only>`
 - Pass: 1
+
+> **Visual-only mode:** every value below is derived — estimated from the reference
+> screenshot once, snapped to the standard scale (4px spacing grid, standard type
+> ramp, clean color tokens), and marked with confidence. Write derived values as
+> `~24px (est, high)`. The derived spec is frozen after extraction — never re-eyeball
+> the reference mid-loop; update the spec explicitly with a changelog note if proven wrong.
 
 ---
 

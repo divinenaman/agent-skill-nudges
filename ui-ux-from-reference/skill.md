@@ -19,10 +19,27 @@ Turn visual references (Figma, screenshots) into faithful UI implementations thr
 
 ---
 
+## Reference Types
+
+The skill runs in one of two modes, detected at session start from the reference the user provides. **Set the mode explicitly in the first message and never mix modes mid-review.**
+
+| | Inspectable mode | Visual-only mode |
+|---|---|---|
+| Reference | Figma link, design tokens, inspect panel | Screenshot(s), image exports |
+| Expected values | Extracted exactly from the reference | **Derived**: estimated from pixels once, snapped to a standard scale, marked `estimated` |
+| "Match" means | Exact value equality (DOM vs reference) | Visual equivalence within tolerance (implementation screenshot vs reference screenshot) AND DOM matches the derived spec |
+| Sign-off evidence | DOM measurement == reference value | Side-by-side comparison + within-tolerance DOM check |
+
+**Inspectable mode** is the default workflow described below.
+
+**Visual-only mode** follows the same workflow with the modifications in [Visual-Only Mode](#visual-only-mode-screenshot-reference). The loop is unchanged — capture, scan, consolidate, fix, verify — only the source of expected values and the acceptance bar change.
+
+---
+
 ## Core Principles
 
-1. **Never eyeball.** Every value must be measured (DOM, computed styles, bounding rects).
-2. **Never guess.** If a value can't be extracted, flag it — don't assume.
+1. **Never eyeball the implementation.** Every implementation value must be measured (DOM, computed styles, bounding rects) — never judged from a screenshot of the built UI. This rules out guessing from pixels; it does NOT make screenshots optional (see Evidence Rules).
+2. **Never guess silently.** In inspectable mode, if a value can't be extracted from the reference, flag it — don't assume. In visual-only mode, estimation is allowed but must happen once, be snapped to a standard scale, and be marked `estimated` (see Visual-Only Mode).
 3. **Never sign off without evidence.** "Looks good" is invalid. Cite the measurement.
 4. **One issue per TODO.** Combined issues cause ambiguity and partial fixes.
 5. **Every finding needs a target.** No element selector = no action.
@@ -30,6 +47,25 @@ Turn visual references (Figma, screenshots) into faithful UI implementations thr
 7. **Review in small batches.** Never scan more than 3 screens, sections, or components in one pass. Less surface area = fewer missed details.
 8. **No TODO is ignored by default.** Every open TODO must be fixed, rejected with reason, or explicitly waived. There is no "low priority" bucket that lets the agent look away.
 9. **Human review is a last resort.** Only escalate after a TODO has survived 3 regression attempts or the reference is genuinely ambiguous.
+
+---
+
+## Evidence Rules: Screenshots vs DOM
+
+Both artifacts are **mandatory** for every captured state. A pass with only screenshots is invalid. A pass with only DOM snapshots is invalid. Never skip one because the other exists.
+
+| Artifact | Captured from | Required for | Never used for |
+|---|---|---|---|
+| Screenshot (PNG) | The implementation | Visual Sanity Gate, designer review, TODO `evidence`, side-by-side reference comparison, before/after regression check | Absolute numeric claims (px, hex, weight) about the implementation |
+| DOM snapshot (JSON: computed styles + bounding rects) | The implementation | All `measured` blocks, implementation `actual` values, consistency-scan coordinates, fix-verifier value checks | Judging visible defects (clipping, overlap) without screenshot confirmation |
+
+Rules:
+
+1. **Implementation values come from DOM.** Every TODO `actual` value must come from the DOM snapshot. A value read off a screenshot is a guess, not a measurement.
+2. **Expected values come from the reference** — exact in inspectable mode, derived (estimated + snapped) in visual-only mode. The reference's own pixels are never treated as measurements.
+3. **Every TODO's `evidence` must reference both** a screenshot and a DOM snapshot of the implementation. Visual-only mode adds the reference screenshot for side-by-side comparison.
+4. **The Visual Sanity Gate and designer review run on screenshots only** — DOM data must not be substituted.
+5. **Sign-off requires both layers:** DOM-verified values AND screenshots passing the Sanity Gate.
 
 ---
 
@@ -78,6 +114,8 @@ The dashboard is a static HTML file. It parses the markdown files directly — n
 15. COPY DASHBOARD                 ← copy template once, HTML parses markdown
 ```
 
+**Mode check before step 0:** detect the reference type. Visual-only references (screenshots, no inspectable values) follow this same sequence with the modifications in [Visual-Only Mode](#visual-only-mode-screenshot-reference) — which affect steps 1, 2, 6, 9, 11, 12, and the exit conditions.
+
 ---
 
 ## Step 0: Read patterns.md
@@ -90,7 +128,7 @@ Read `ui-review/patterns.md` before doing anything else. It records mistakes fro
 
 **Input:** Reference (Figma, screenshots) — review 3+ screens  
 **Output:** `ui-review/system-spec.md`  
-**Cannot do:** No code. No guessing. Figma is the source of truth.
+**Cannot do:** No code. No silent guessing. Inspectable mode: Figma is the source of truth — extract, don't assume. Visual-only mode: infer the scale from the reference screenshots and snap to standard steps (see [Visual-Only Mode](#visual-only-mode-screenshot-reference)).
 
 **Why:** Individual screens may be pixel-perfect against Figma, but when stitched together, inconsistencies emerge — back button in different positions, content starting at different y-positions, inconsistent padding. The system spec captures shared patterns that must hold across all screens.
 
@@ -114,7 +152,7 @@ Extract from the reference (check at least 3 screens):
 
 **Input:** Reference (Figma, screenshot)  
 **Output:** `ui-review/specs/ui-spec-<screen>.md`  
-**Cannot do:** No code. No guessing values.
+**Cannot do:** No code. Inspectable mode: extract values, never guess. Visual-only mode: estimate once, snap to scale, mark `estimated` — then the derived spec is frozen (see [Visual-Only Mode](#visual-only-mode-screenshot-reference)).
 
 Walk through every comparison layer. For each, list every visible element with its measured value.
 
@@ -137,6 +175,70 @@ Walk through every comparison layer. For each, list every visible element with i
 
 ---
 
+## Visual-Only Mode (Screenshot Reference)
+
+When the reference is a screenshot — no Figma, no inspect panel, no tokens — there are no expected DOM values to extract. The workflow still runs, but expected values are **derived** and acceptance is **visual equivalence within tolerance**, not exact match. This section modifies steps 1, 2, 6, 9, 11, 12, and the exit conditions. Everything else — capture, sanity gate, scan agents, consolidation, bounded fixes, verification, re-scan — is unchanged.
+
+**The reframe:** in visual-only mode the ground truth is visual, not numeric. DOM verification keeps fixes deterministic and regressions detectable; the reference match itself is judged by comparing the implementation screenshot against the reference screenshot.
+
+### Deriving the spec (Steps 1–2)
+
+1. **Estimate once.** Eyeball the reference screenshot a single time, during spec extraction. Estimate spacing, sizes, weights, and colors from pixels as best you can.
+2. **Snap to a standard scale — never keep raw eyeballed numbers:**
+   - Spacing → nearest step on a 4px grid (4/8/12/16/24/32/48)
+   - Font sizes → standard ramp (12/14/16/18/20/24/30/37)
+   - Line-height → measured ratio rounded to the nearest 0.05 (or standard 1.2/1.4)
+   - Colors → nearest clean token (#FFFFFF, #F5F5F5, #E0E0E0, #999999, #333333, #000000…)
+   - Radii → 4/8/12/16, or pill (9999)
+   - Font weight → standard steps (400/500/600/700)
+3. **Mark every value `estimated` with confidence** (high/medium/low). Low-resolution or ambiguous regions get `confidence: low` — flag them as candidates for human input rather than guessing confidently.
+4. **Freeze the derived spec.** Once written, the derived spec is the target for the rest of the review. Never re-eyeball the reference mid-loop to invent new expected values — that moves the goalposts and prevents convergence. If a visual comparison later proves the derived spec wrong, update it **explicitly in one edit with a changelog note**, then continue against the updated spec.
+5. **System spec by inference.** With 3+ reference screenshots, infer shared patterns (consistent margins, same type hierarchy) and snap them to the scale above. With a single screenshot, derive the scale from the snapping rules and mark the whole system spec `confidence: low`.
+
+### Two-layer verification (Steps 6, 9, 11)
+
+**Layer 1 — DOM (unchanged):** the implementation must match the *derived* spec exactly. Measured from DOM, never eyeballed. This is what keeps fixes deterministic and regressions detectable.
+
+**Layer 2 — Visual (the reference check):** place the implementation screenshot next to the reference screenshot — side-by-side or overlay — and judge:
+
+| Property | Tolerance |
+|---|---|
+| Spacing | ±4px |
+| Font size | ±1px |
+| Font weight | ±100 (one step) |
+| Color | perceptually close — small hue/brightness distance; exact hex not required |
+| Alignment | same edge relationships (left/center/right, baseline pairs) |
+| Overall | hierarchy, rhythm, density, and feel match at a glance |
+
+The visual layer is judged by the designer agent (Step 8) and the Visual Sanity Gate, using both images. It answers: *"would a stakeholder call this the same screen?"* — not *"are these pixels identical?"*
+
+### Tolerant TODOs (Step 9)
+
+In visual-only mode, the TODO `expected` value carries its estimate and tolerance:
+
+```
+expected: ~16px (estimated, ±4px)
+```
+
+- The verdict is **within tolerance**, not exact delta.
+- File a TODO only when the implementation is **outside tolerance** or the visual layer flags a real difference (hierarchy, density, feel). Chasing ±1px against an estimate is wasted work — reject it.
+- The `measured` block still comes from DOM — implementation values are always measured.
+
+### Acceptance (Step 12 + Exit Conditions)
+
+- Pixel-perfect is neither achievable nor meaningful against a screenshot reference. The bar is: **visually equivalent at a glance, within tolerance everywhere measurable, stable across passes.**
+- Sign-off requires: all TODOs resolved within tolerance, Visual Sanity Gate pass, and designer-agent confirmation of side-by-side equivalence with the reference.
+- Never claim "pixel-perfect match" in a report. Claim "visual equivalence within tolerance" and attach the side-by-side evidence.
+
+### What still never changes
+
+- Implementation values are always measured from DOM, never eyeballed.
+- Every fix is verified by the fix verifier via DOM, independently.
+- Every pass re-captures screenshots and re-runs the Sanity Gate.
+- No "looks good" without side-by-side evidence.
+
+---
+
 ## Step 3: Capture States
 
 **Input:** Spec (capture matrix)  
@@ -147,6 +249,8 @@ Walk through every comparison layer. For each, list every visible element with i
 2. If no tooling, ask user for screenshots or guide them.
 3. Capture at least 2 viewports (e.g., 375x812 mobile, 1440x900 desktop).
 4. Save DOM snapshot as JSON alongside screenshots: `<screen>-<state>-dom.json`
+
+**Both artifacts are required per state, per viewport.** A state missing either its screenshot or its DOM snapshot must be re-captured — do not proceed with partial evidence (see Evidence Rules).
 
 ---
 
@@ -234,12 +338,12 @@ Build an implicit grid per screen and across screens. Flag:
 Use bounding-rect coordinates, not visual impression. **Do NOT assess color/style.**
 
 ### Rules
-1. Feed agents extracted DOM values — don't let them guess from screenshots.
+1. Feed agents extracted DOM values — don't let them guess from screenshots. Screenshots still accompany the input; only the *values* come from DOM. In visual-only mode, DOM values are compared against the frozen derived spec with tolerances — never against re-eyeballed reference pixels.
 2. State framework conventions (padding order, prop names).
 3. **Require numeric measurements — "text looks small" or "looks off" is not a finding.**
 4. Every finding must include a `measured` block: `{ element, property, value, expected, delta }`.
 5. Call out state differences (populated vs placeholder).
-6. Prefer relative comparison for screenshots; absolute only from DOM.
+6. Prefer relative comparison for screenshots; absolute only from DOM. In visual-only mode, absolute comparison is implementation DOM vs the derived spec; the reference itself is only ever compared visually (side-by-side).
 7. Agent D/E/F findings bypass the "side-by-side visibility" severity rule: clipping, missing spacing, and misalignment are mechanical defects even when subtle, because they are objective and measurable.
 
 ### Known false positives to avoid
@@ -365,7 +469,7 @@ See `templates/todo-template.md`. Every TODO must have:
 - `layer` (typography | spacing | layout | color | component | consistency | visual-sanity | overflow | alignment-grid | subjective)
 - `what's wrong` (one sentence)
 - `element` (CSS selector)
-- `expected` / `actual` (values)
+- `expected` / `actual` (values; visual-only mode: `expected: ~16px (estimated, ±4px)` — verdict is within tolerance, not exact delta)
 - `measured` (numeric evidence: `{ element, property, value, expected, delta }`)
 - `state` + `viewport`
 - `evidence` (screenshot + DOM ref)
@@ -376,7 +480,7 @@ See `templates/todo-template.md`. Every TODO must have:
 
 **Missing any field = reject back to SCAN.** The fix agent never sees incomplete TODOs.
 
-For mechanical defects (clipping, overflow, missing spacing, misalignment), the `measured` block is mandatory and must include exact pixel deltas. Findings without measurements are rejected automatically.
+For mechanical defects (clipping, overflow, missing spacing, misalignment), the `measured` block is mandatory and must include exact pixel deltas. Findings without measurements are rejected automatically. In visual-only mode, deltas are judged against the TODO's tolerance — not against zero.
 
 ### No invisible backlog
 
@@ -424,7 +528,7 @@ Rejected TODOs get: `rejected: <reason>`, `needs: <what to re-submit>`, `by: <wh
 **The fix verifier does not trust the fix agent.** It independently confirms every fix.
 
 ### Checks
-1. **Value:** Did the expected value land in the DOM? (Re-extract computed styles)
+1. **Value:** Did the expected value land in the DOM? (Re-extract computed styles. Visual-only mode: within tolerance of the derived spec — and the side-by-side with the reference shows the difference resolved.)
 2. **Element:** Is the target still present and correctly selected?
 3. **Regression:** Screenshot the region. Compare to before. Flag shifts.
 4. **Neighbors:** Are nearby elements still correct?
@@ -557,14 +661,16 @@ Stop when ALL true:
 4. No TODO has `regression_attempts >= 3` (those must be fixed, rejected, waived, or escalated)
 5. All waived TODOs have an owner and reason
 
+**Visual-only mode:** condition 1 reads as "all TODOs resolved within tolerance", and sign-off additionally requires the designer agent's visual-equivalence confirmation with side-by-side evidence attached. Never claim "pixel-perfect" against a screenshot reference — claim "visual equivalence within tolerance".
+
 ---
 
 ## Agent Roles
 
 | Agent | Reads | Writes | Cannot do |
 |---|---|---|---|
-| System Spec Agent | Reference (3+ screens) | system-spec.md | No code, no guessing |
-| Spec Agent | Reference | spec file | No code, no guessing |
+| System Spec Agent | Reference (3+ screens) | system-spec.md | No code, no silent guessing |
+| Spec Agent | Reference | spec file | No code, no silent guessing (visual-only: estimate once, snap, mark `estimated`) |
 | Capture Agent | Spec | Screenshots + DOM | No judgment |
 | Visual Sanity Gate | Screenshots only | Red-flag findings | No spec, no DOM, no type assignment |
 | SCAN A/B/C/D/E/F | Spec + captures + DOM | Raw findings | No code, no type assignment |
@@ -603,6 +709,10 @@ Orchestrator never mixes roles. Dispatches based on current artifact.
 | Leaving TODOs open "because they're low priority" | Fix, reject, or waive every TODO; no invisible backlog |
 | Skipping designer review | Run subjective agent after consistency scan, validate findings |
 | Escalating early | Only escalate after 3 regression attempts or genuine ambiguity |
+| Skipping screenshot capture because "DOM has the values" | Both artifacts are mandatory per state — screenshots anchor the Sanity Gate and evidence (see Evidence Rules) |
+| Re-eyeballing the reference every pass to invent new expected values | Derive the spec once and freeze it; update explicitly with a changelog note if proven wrong |
+| Chasing ±1px deltas against estimated values | Apply tolerances (±4px spacing); file TODOs only outside tolerance |
+| Claiming "pixel-perfect match" against a screenshot reference | Claim visual equivalence within tolerance, with side-by-side evidence |
 
 ---
 
